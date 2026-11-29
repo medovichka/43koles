@@ -9,7 +9,7 @@ from functools import lru_cache
 from pathlib import Path
 from typing import Literal
 
-from pydantic import Field, SecretStr, model_validator
+from pydantic import Field, SecretStr, field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 ENV_PREFIX = "K43_"
@@ -99,6 +99,18 @@ class Settings(BaseSettings):
     default_timezone: str = "Europe/Kirov"
     results_preview_ttl_s: int = 30 * 60
     metrics_enabled: bool = True
+
+    @field_validator("vk_group_id", mode="before")
+    @classmethod
+    def _empty_int_is_none(cls, v: object) -> object:
+        """`K43_VK_GROUP_ID=` в .env — это «не задано», а не ошибка типов.
+
+        docker compose подхватывает из .env пустую строку, и pydantic не может
+        превратить её в int | None → падал и api, и worker, и scheduler.
+        """
+        if isinstance(v, str) and not v.strip():
+            return None
+        return v
 
     @model_validator(mode="after")
     def _check_prod(self) -> Settings:

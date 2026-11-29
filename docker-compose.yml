@@ -1,5 +1,20 @@
+# ИС «43Колеса» — docker compose для работы ЗА ВНЕШНИМ Caddy на хосте.
+#
+# Рассчитан на уже работающий отдельный Caddy с network_mode: host, который
+# проксирует https://43kolesa.vanek2006.ru → 127.0.0.1:8091.
+# Собственный caddy-контейнер в этом файле НЕ нужен (см. блок «proxy» внизу).
+#
+# Запуск:            docker compose up -d
+# Пересборка кода:   docker compose up -d --build
+# Логи:              docker compose logs -f api
+#
+# ВНИМАНИЕ: сервис «api» публикует порт 8091 ТОЛЬКО на 127.0.0.1 — наружу
+# 8000 не выставлен. Порт 8090 у вас занят (portal.vanek2006.ru), не используйте его.
+
 services:
   db:
+    # Тег закреплён явно: без него base-образ уезжает на PostgreSQL 18, у которого
+    # каталог данных монтируется в /var/lib/postgresql (без /data) — см. docker-library/postgres#1259.
     image: postgis/postgis:16-3.4
     restart: unless-stopped
     environment:
@@ -8,12 +23,13 @@ services:
       POSTGRES_DB: ${POSTGRES_DB:-kolesa}
       TZ: UTC
     volumes:
-      - pgdata:/var/lib/postgresql/data
+      - pgdata:/var/lib/postgresql
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-kolesa} -d ${POSTGRES_DB:-kolesa}"]
       interval: 5s
       timeout: 3s
       retries: 10
+    # Порты наружу не публикуются: база доступна только из сети compose.
 
   cache:
     image: valkey/valkey:8-alpine
@@ -24,20 +40,25 @@ services:
       interval: 5s
       timeout: 3s
       retries: 5
+    # Порты наружу не публикуются.
 
   valhalla:
     image: ghcr.io/gis-ops/docker-valhalla/valhalla:latest
     restart: unless-stopped
+    # НЕ ставьте :ro — образ пишет file_hashes.txt и падает с Read-only file system.
+    # В каталоге ./data/valhalla должен лежать готовый граф (valhalla_tiles.tar + kirov.osm.pbf).
     volumes:
-      - ./data/valhalla:/custom_files:ro
+      - ./data/valhalla:/custom_files
     environment:
       serve_tiles: "True"
       use_tiles_ignore_pbf: "True"
+      build_tar: "True"
     healthcheck:
       test: ["CMD-SHELL", "curl -sf http://localhost:8002/status || exit 1"]
       interval: 15s
       timeout: 5s
       retries: 5
+    # Порты наружу не публикуются: backend ходит по сети compose (valhalla:8002).
 
   migrate:
     build: ./backend
@@ -53,6 +74,10 @@ services:
     restart: unless-stopped
     command: ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000", "--workers", "2", "--proxy-headers", "--forwarded-allow-ips=*"]
     env_file: ./backend/.env
+    # Порт наружу НЕ публикуется: Caddy проекта обращается по сети compose (api:8000).
+    # Если понадобится отладка снаружи — раскомментируйте:
+    # ports:
+    #   - "127.0.0.1:8091:8000"
     volumes:
       - files_data:/var/lib/kolesa/files
     depends_on:
@@ -96,12 +121,22 @@ services:
       migrate:
         condition: service_completed_successfully
 
+  # Caddy проекта: терминирует TLS для 43kolesa.vanek2006.ru и отдаёт SPA + /api.
+  # ВНИМАНИЕ: занимает порты 80/443 — выключите внешний Caddy из /srv/prox,
+  # иначе контейнер упадёт с "address already in use".
+  #
+  # Домен и пароль заданы в Caddyfile (SITE_ADDRESS по умолчанию — localhost;
+  # раскомментируйте переменную ниже, чтобы включить домен).
+  # SPA берётся из ./frontend/dist — его надо собрать: cd frontend && npm run build
   proxy:
-    image: caddy:2-alpine
+    image: caddy:latest
     restart: unless-stopped
     ports:
       - "80:80"
       - "443:443"
+    environment:
+      # Домен сайта. Уберите комментарий, чтобы Caddy выпустил сертификат Let's Encrypt.
+      SITE_ADDRESS: "43kolesa.vanek2006.ru"
     volumes:
       - ./Caddyfile:/etc/caddy/Caddyfile:ro
       - ./frontend/dist:/srv/frontend:ro

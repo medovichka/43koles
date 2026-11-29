@@ -3,7 +3,10 @@
 }
 
 {$SITE_ADDRESS:localhost} {
-	encode zstd br gzip
+	# Домен задаётся переменной SITE_ADDRESS (docker-compose.yml: SITE_ADDRESS=43kolesa.vanek2006.ru).
+	# Для локальной проверки без домена по умолчанию будет localhost.
+	encode zstd gzip
+
 
 	header {
 		Strict-Transport-Security "max-age=31536000; includeSubDomains"
@@ -24,7 +27,8 @@
 		reverse_proxy api:8000
 	}
 
-	handle = /sitemap.xml {
+	@sitemap path /sitemap.xml
+	handle @sitemap {
 		reverse_proxy api:8000
 	}
 
@@ -40,6 +44,7 @@
 		file_server
 	}
 
+	# SPA: любой маршрут отдаёт index.html, роутер SolidJS разбирается сам.
 	handle {
 		root * /srv/frontend
 		try_files {path} /index.html

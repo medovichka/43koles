@@ -14,7 +14,19 @@ from app.core.logging import setup_logging
 log = logging.getLogger(__name__)
 settings = get_settings()
 
-broker = ListQueueBroker(url=settings.valkey_url)
+# ВАЖНО: brpop на пустой очереди блокирует соединение. У redis-py socket_timeout по умолчанию
+# = 5 с, и через 5 с простоя воркер получает TimeoutError → падает, taskiq его перезапускает,
+# и в логах бесконечная карусель «is dead. Scheduling reload». Для блокирующих команд
+# timeout должен быть больше времени блокировки (brpop ждёт до 30 с) либо отсутствовать.
+#
+# Передаём параметры напрямую (не через connection_kwargs=): taskiq_redis и так распаковывает
+# их в BlockingConnectionPool.from_url, а вложенный словарь ломает Connection с TypeError.
+# health_check_interval держит соединение живым — Valkey рвёт idle-соединения.
+broker = ListQueueBroker(
+    url=settings.valkey_url,
+    socket_timeout=None,
+    health_check_interval=30,
+)
 scheduler = TaskiqScheduler(broker=broker, sources=[LabelScheduleSource(broker)])
 
 
