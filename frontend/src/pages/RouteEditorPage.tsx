@@ -1,0 +1,278 @@
+import { For, Show, createEffect, createMemo, createSignal, onCleanup, onMount } from "solid-js";
+import { useParams } from "@solidjs/router";
+import { usePageTitle } from "../app/title";
+import { api } from "../shared/api/session";
+import type { AcpOut, ElevationOut, GpxUploadOut, RouteOut, RoutingRouteOut } from "../shared/api/types";
+import { latLngsToLonLats, lonLatsToLatLngs, type LatLng } from "../shared/lib/coords";
+import { formatKm, formatMeters } from "../shared/lib/format";
+import { ElevationChart } from "../features/elevation-chart/ElevationChart";
+import { createMapController, type MapController } from "../features/map/MapController";
+import { History } from "../features/route-editor/history";
+import {
+  MAX_WAYPOINTS, POINT_KIND_LABEL, PROFILE_LABEL, addControlPoint, addWaypoint, canRoute, clearWaypoints, emptyState, loadDraft,
+  moveWaypoint, removeControlPoint, removeWaypoint, reverseWaypoints, routeInputKey, saveDraft, setMode, setName, setProfile,
+  straightLineTrack, toSaveBody, type EditorState, type PointKind, type RoutingProfile,
+} from "../features/route-editor/model";
+import { Button, ButtonLink } from "../shared/ui/button";
+import { Alert, Badge, Card, Chip } from "../shared/ui/display";
+import { FileDropzone } from "../shared/ui/dropzone";
+import { SelectField, TextField } from "../shared/ui/fields";
+import { toast } from "../shared/ui/toast";
+
+export default function RouteEditorPage() {
+  const params = useParams<{ id: string }>();
+  usePageTitle("Редактор маршрута");
+
+  const initial = loadDraft(localStorage, params.id) ?? emptyState("road");
+  const history = new History<EditorState>(initial);
+  const [state, setState] = createSignal<EditorState>(initial);
+  const [depth, setDepth] = createSignal(0);
+  const [tool, setTool] = createSignal<"waypoint" | PointKind>("waypoint");
+  const [track, setTrack] = createSignal<LatLng[]>([]);
+  const [distanceKm, setDistanceKm] = createSignal(0);
+  const [elev, setElev] = createSignal<ElevationOut | null>(null);
+  const [acp, setAcp] = createSignal<AcpOut | null>(null);
+  const [routingBusy, setRoutingBusy] = createSignal(false);
+  const [saving, setSaving] = createSignal(false);
+  const [savedRoute, setSavedRoute] = createSignal<RouteOut | null>(null);
+  const [valhallaDown, setValhallaDown] = createSignal(false);
+
+  const commitState = (next: EditorState) => {
+    if (history.push(next)) {
+      setState(next);
+      setDepth(history.undoDepth);
+      saveDraft(localStorage, params.id, next);
+    }
+  };
+  const undo = () => { const prev = history.undo(); if (prev) { setState(prev); setDepth(history.undoDepth); } };
+  const redo = () => { const next = history.redo(); if (next) { setState(next); setDepth(history.undoDepth); } };
+
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  let ac: AbortController | undefined;
+  let prevKey = "";
+
+  createEffect(() => {
+    const s = state();
+    const key = routeInputKey(s);
+    if (key === prevKey) return;
+    prevKey = key;
+    clearTimeout(timer);
+    ac?.abort();
+
+    if (!canRoute(s)) {
+      setTrack(s.waypoints.map((w) => [w.lat, w.lon] as LatLng));
+      setDistanceKm(0);
+      setElev(null);
+      return;
+    }
+    if (s.mode === "straight") {
+      const st = straightLineTrack(s);
+      setTrack(st.latlngs);
+      setDistanceKm(st.distanceKm);
+      setElev(null);
+      return;
+    }
+    timer = setTimeout(() => {
+      ac = new AbortController();
+      setRoutingBusy(true);
+      void (async () => {
+        try {
+          const res = await api.post<RoutingRouteOut>("/routing/route", {
+            points: s.waypoints.map((w) => ({ lat: w.lat, lon: w.lon })),
+            profile: s.profile,
+          }, { signal: ac!.signal });
+          setValhallaDown(false);
+          setTrack(lonLatsToLatLngs(res.coordinates));
+          setDistanceKm(res.distance_km);
+          setElev(res.elevation ? { profile: res.elevation.profile, grades_100m: [], max_grade_pct: res.elevation.max_grade_pct, ascent_m: res.elevation.ascent_m, descent_m: res.elevation.descent_m, elevation_source: "valhalla" } : null);
+        } catch (err) {
+          if ((err as { name?: string })?.name === "AbortError") return;
+          setValhallaDown(true);
+          // Сначала переключаем режим (иначе state().mode остаётся "road" и следующий клик снова шлёт запрос → 503),
+          // затем синхронизируем prevKey, чтобы смена mode не запустила ещё один проход эффекта.
+          const next = setMode(state(), "straight");
+          prevKey = routeInputKey(next);
+          if (history.push(next)) { setState(next); setDepth(history.undoDepth); saveDraft(localStorage, params.id, next); }
+          const st = straightLineTrack(next);
+          setTrack(st.latlngs);
+          setDistanceKm(st.distanceKm);
+          setElev(null);
+          toast.info("Valhalla не запущена — редактор переключён на прямые линии");
+        } finally {
+          setRoutingBusy(false);
+        }
+      })();
+    }, 400);
+  });
+  onCleanup(() => { clearTimeout(timer); ac?.abort(); });
+
+  let mapEl!: HTMLDivElement;
+  let disposed = false;
+  const [mapCtrl, setMapCtrl] = createSignal<MapController | null>(null);
+  onCleanup(() => {
+    disposed = true;
+    mapCtrl()?.destroy();
+  });
+
+  onMount(async () => {
+    const c = await createMapController(mapEl, {
+      onMapClick: ([lat, lon]) => {
+        const cur = state();
+        const t = tool();
+        if (t === "waypoint") {
+          const res = addWaypoint(cur, lat, lon);
+          if (res.rejected === "limit") toast.error(`Максимум ${MAX_WAYPOINTS} опорных точек`);
+          else if (!res.rejected) commitState(res.state);
+        } else {
+          const res = addControlPoint(cur, t, lat, lon);
+          if (!res.rejected) commitState(res.state);
+        }
+      },
+    });
+    if (disposed) { c.destroy(); return; }
+    setMapCtrl(c);
+  });
+
+  createEffect(() => {
+    const c = mapCtrl();
+    if (!c) return;
+    const s = state();
+    c.setEditorWaypoints(s.waypoints, (id, [lat, lon]) => commitState(moveWaypoint(state(), id, lat, lon)));
+    c.setPois(s.points.map((p) => ({ id: p.id, lat: p.lat, lon: p.lon, kind: p.kind, name: p.name })));
+    // fit: false — камера не должна прыгать при каждом клике/перетаскивании точки
+    c.setTrack(track().length >= 2 ? track() : null, s.profile === "mtb" ? "mtb" : s.profile === "gravel" ? "gravel" : "road", { fit: false });
+  });
+
+  const computeAcp = async () => {
+    const cps = state().points.filter((p) => p.kind === "checkpoint");
+    if (!distanceKm() || !cps.length) return toast.info("Постройте трек и добавьте хотя бы один КП");
+    try {
+      const out = await api.post<AcpOut>("/routing/acp-windows", {
+        total_km: distanceKm(),
+        controls_km: cps.map((_, i) => Math.round(((i + 1) / cps.length) * distanceKm() * 10) / 10),
+      });
+      setAcp(out);
+    } catch (err) { toast.error(err instanceof Error ? err.message : "Не удалось рассчитать окна ACP"); }
+  };
+
+  const uploadGpx = async (file: File) => {
+    try {
+      const form = new FormData(); form.append("file", file);
+      const out = await api.request<GpxUploadOut>("POST", "/organizer/routes/gpx", { form });
+      setSavedRoute(out);
+      toast.success(`GPX загружен: ${formatKm(out.distance_km, 1)}`);
+    } catch (err) { toast.error(err instanceof Error ? err.message : "Ошибка загрузки GPX"); }
+  };
+
+  const save = async () => {
+    if (track().length < 2) return toast.error("Поставьте минимум 2 точки на карте");
+    setSaving(true);
+    try {
+      const body = toSaveBody(state(), latLngsToLonLats(track()), {
+        previousRouteId: savedRoute()?.id,
+        computeAcp: state().points.some((p) => p.kind === "checkpoint"),
+      });
+      const out = await api.post<RouteOut>("/organizer/routes", body);
+      setSavedRoute(out);
+      toast.success(`Маршрут сохранён (${formatKm(out.distance_km, 1)}, набор ${formatMeters(out.ascent_m)})`);
+    } catch (err) { toast.error(err instanceof Error ? err.message : "Не удалось сохранить маршрут"); }
+    finally { setSaving(false); }
+  };
+
+  const modeOptions = createMemo(() => [
+    { value: "road" as const, label: "По дорогам" },
+    { value: "straight" as const, label: "Прямые линии" },
+  ]);
+
+  return (
+    <div class="flex h-[100dvh] flex-col bg-bg">
+      <header class="flex flex-wrap items-center gap-2 border-b border-border bg-surface px-3 py-2">
+        <ButtonLink href={`/organizer/events/${params.id}`} variant="ghost" size="sm" icon="chevron-left">К событию</ButtonLink>
+        <TextField label="Название маршрута" hideLabel placeholder="Название маршрута" class="min-w-[180px] flex-1"
+          value={state().name} onInput={(v) => setState(setName(state(), v))} />
+        <SelectField label="Профиль" hideLabel class="w-32" value={state().profile}
+          onChange={(p) => commitState(setProfile(state(), p as RoutingProfile))}
+          options={(Object.entries(PROFILE_LABEL) as Array<[RoutingProfile, string]>).map(([value, label]) => ({ value, label }))} />
+        <SelectField label="Режим" hideLabel class="w-40" value={state().mode}
+          onChange={(m) => { setValhallaDown(false); commitState(setMode(state(), m as "road" | "straight")); }} options={modeOptions()} />
+        <Button size="sm" variant="secondary" icon="undo" disabled={!depth()} onClick={undo}>Отменить</Button>
+        <Button size="sm" variant="secondary" icon="redo" disabled={!history.canRedo} onClick={redo}>Повторить</Button>
+        <Button size="sm" variant="primary" icon="check" loading={saving()} onClick={() => void save()}>Сохранить маршрут</Button>
+      </header>
+
+      <div class="grid min-h-0 flex-1 lg:grid-cols-[340px_1fr]">
+        <aside class="scroll-thin flex flex-col gap-4 overflow-y-auto border-r border-border bg-surface p-3">
+          <Show when={valhallaDown()}><Alert tone="warning">Valhalla недоступна — активен режим прямых линий.</Alert></Show>
+          <div class="flex flex-wrap gap-1.5" role="group" aria-label="Инструмент клика по карте">
+            <Chip selected={tool() === "waypoint"} icon="map-pin" onToggle={() => setTool("waypoint")}>Опорная точка ({state().waypoints.length}/{MAX_WAYPOINTS})</Chip>
+            <For each={(Object.entries(POINT_KIND_LABEL) as Array<[PointKind, string]>)}>
+              {([k, lbl]) => <Chip selected={tool() === k} onToggle={() => setTool(k)}>+ {lbl}</Chip>}
+            </For>
+          </div>
+          <div class="flex flex-wrap gap-2 text-sm">
+            <Badge tone="accent">Длина: {formatKm(distanceKm(), 1)}</Badge>
+            <Show when={elev()}><Badge>Набор: {formatMeters(elev()!.ascent_m)}</Badge></Show>
+            <Show when={routingBusy()}><Badge tone="warning">Расчёт…</Badge></Show>
+          </div>
+          <div class="flex flex-wrap gap-2">
+            <Button size="sm" variant="secondary" onClick={() => commitState(reverseWaypoints(state()))} disabled={state().waypoints.length < 2}>Развернуть</Button>
+            <Button size="sm" variant="ghost" onClick={() => commitState(clearWaypoints(state()))} disabled={!state().waypoints.length}>Очистить</Button>
+            <Button size="sm" variant="secondary" onClick={() => void computeAcp()}>Окна ACP</Button>
+          </div>
+
+          <section class="flex flex-col gap-1.5">
+            <h3 class="text-xs uppercase text-muted">Опорные точки</h3>
+            <For each={state().waypoints}>
+              {(w, i) => (
+                <div class="flex items-center justify-between rounded-lg bg-surface-2 px-2 py-1 text-xs">
+                  <span>#{i() + 1}: {w.lat.toFixed(4)}, {w.lon.toFixed(4)}</span>
+                  <Button size="sm" variant="ghost" icon="x" onClick={() => commitState(removeWaypoint(state(), w.id))} />
+                </div>
+              )}
+            </For>
+          </section>
+
+          <section class="flex flex-col gap-1.5">
+            <h3 class="text-xs uppercase text-muted">Контрольные точки / POI</h3>
+            <For each={state().points}>
+              {(p) => (
+                <div class="flex items-center justify-between rounded-lg bg-surface-2 px-2 py-1 text-xs">
+                  <span><b>{POINT_KIND_LABEL[p.kind]}</b>: {p.name}</span>
+                  <Button size="sm" variant="ghost" icon="x" onClick={() => commitState(removeControlPoint(state(), p.id))} />
+                </div>
+              )}
+            </For>
+          </section>
+
+          <Show when={acp()}>
+            {(a) => (
+              <Card padded={false} class="p-3 text-xs">
+                <p class="font-semibold">Класс бревета: {a().brevet_class_km ?? "—"} км</p>
+                <For each={a().windows}>{(w) => <p>{formatKm(w.distance_km, 1)}: {w.open_label} — {w.close_label}</p>}</For>
+              </Card>
+            )}
+          </Show>
+
+          <FileDropzone accept=".gpx,application/gpx+xml" extensions={[".gpx"]} maxBytes={10 * 1024 * 1024}
+            label="Или импортировать GPX" hint="До 10 МБ" onFile={uploadGpx} />
+
+          <Show when={savedRoute()}>
+            {(r) => (
+              <Alert tone="success" title="Сохранено">
+                ID маршрута: <code class="text-xs">{r().id}</code>. Привяжите его во вкладке «Дистанции» события.{" "}
+                <a href={r().gpx_url} target="_blank" rel="noopener noreferrer">Скачать GPX</a>
+              </Alert>
+            )}
+          </Show>
+        </aside>
+
+        <main class="flex min-h-0 flex-col">
+          <div ref={mapEl} class="min-h-[320px] flex-1" />
+          <Show when={elev() && elev()!.profile.length > 1}>
+            <div class="border-t border-border bg-surface p-2"><ElevationChart data={elev()!} height={150} /></div>
+          </Show>
+        </main>
+      </div>
+    </div>
+  );
+}

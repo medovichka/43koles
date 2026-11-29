@@ -1,0 +1,50 @@
+{
+	email admin@43kolesa.ru
+}
+
+{$SITE_ADDRESS:localhost} {
+	encode zstd br gzip
+
+	header {
+		Strict-Transport-Security "max-age=31536000; includeSubDomains"
+		X-Content-Type-Options "nosniff"
+		X-Frame-Options "DENY"
+		Referrer-Policy "strict-origin-when-cross-origin"
+		Permissions-Policy "geolocation=(self), camera=(), microphone=()"
+	}
+
+	@internal path /healthz /readyz /metrics
+	respond @internal 404
+
+	handle /api/* {
+		reverse_proxy api:8000
+	}
+
+	handle /share/* {
+		reverse_proxy api:8000
+	}
+
+	handle = /sitemap.xml {
+		reverse_proxy api:8000
+	}
+
+	handle_path /files/* {
+		root * /var/lib/kolesa/files
+		header Content-Security-Policy "default-src 'none'"
+		file_server
+	}
+
+	handle_path /tiles/* {
+		root * /var/lib/kolesa/tiles
+		header Cache-Control "public, max-age=86400"
+		file_server
+	}
+
+	handle {
+		root * /srv/frontend
+		try_files {path} /index.html
+		file_server {
+			precompressed br gzip
+		}
+	}
+}

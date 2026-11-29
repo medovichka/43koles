@@ -1,0 +1,47 @@
+/* Дизайн-токены (RGB-триплеты для Tailwind `rgb(var(--x) / <alpha>)`).
+ * Тёмная тема — по умолчанию. Контраст текста ≥ 4.5:1 (WCAG AA) проверяется тестом tests/tokens.test.ts. */
+:root,
+[data-theme="dark"] {
+  color-scheme: dark;
+  --bg: 11 15 20;
+  --surface: 19 26 34;
+  --surface-2: 27 36 47;
+  --border: 42 54 68;
+  --border-strong: 110 128 148;      /* границы интерактивных элементов: контраст ≥ 3:1 (WCAG 1.4.11) */
+  --fg: 232 237 243;
+  --muted: 159 176 195;
+  --accent: 56 189 248;              /* sky-400 */
+  --accent-fg: 4 32 46;
+  --accent-soft: 14 52 72;
+  --danger: 248 113 113;
+  --danger-fg: 40 8 8;
+  --success: 52 211 153;
+  --warning: 251 191 36;
+  --disc-road: 56 189 248;           /* sky */
+  --disc-mtb: 52 211 153;            /* emerald */
+  --disc-gravel: 251 191 36;         /* amber */
+  --map-filter: invert(1) hue-rotate(180deg) brightness(0.92) contrast(0.92) saturate(0.7);
+}
+
+/* Высококонтрастная светлая тема «На солнце» */
+[data-theme="light"] {
+  color-scheme: light;
+  --bg: 255 255 255;
+  --surface: 243 245 248;
+  --surface-2: 230 235 241;
+  --border: 160 172 186;
+  --border-strong: 90 104 121;
+  --fg: 10 15 20;
+  --muted: 61 75 92;
+  --accent: 3 105 161;               /* sky-700 */
+  --accent-fg: 255 255 255;
+  --accent-soft: 219 238 250;
+  --danger: 185 28 28;
+  --danger-fg: 255 255 255;
+  --success: 4 120 87;
+  --warning: 146 64 14;
+  --disc-road: 3 105 161;
+  --disc-mtb: 4 120 87;
+  --disc-gravel: 146 64 14;
+  --map-filter: none;
+}

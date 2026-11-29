@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="ru" data-theme="dark">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="theme-color" content="#0b0f14" />
+    <meta name="description" content="43Колеса — календарь велособытий Кировской области: шоссе, МТБ, гравий. Маршруты, регистрация, результаты." />
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <title>43Колеса — велособытия Кировской области</title>
+    <!-- Тема применяется до первого рендера, чтобы не было вспышки светлого фона -->
+    <script>
+      try {
+        var t = localStorage.getItem("kolesa.theme");
+        if (t === "light" || t === "dark") document.documentElement.setAttribute("data-theme", t);
+      } catch (e) {}
+    </script>
+  </head>
+  <body>
+    <div id="root"></div>
+    <noscript>Для работы «43Колеса» необходим JavaScript.</noscript>
+    <script type="module" src="/src/index.tsx"></script>
+  </body>
+</html>

@@ -1,0 +1,7 @@
+User-agent: *
+Allow: /
+Disallow: /me
+Disallow: /organizer
+Disallow: /admin
+Disallow: /auth
+Sitemap: https://43kolesa.ru/sitemap.xml

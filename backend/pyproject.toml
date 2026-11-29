@@ -1,0 +1,72 @@
+[project]
+name = "kolesa43-backend"
+version = "1.0.0"
+description = "ИС «43Колеса» — backend (FastAPI, модульный монолит)"
+requires-python = ">=3.12"
+dependencies = [
+  "fastapi>=0.115,<1.0",
+  "uvicorn[standard]>=0.30",
+  "pydantic>=2.8,<3",
+  "pydantic-settings>=2.4",
+  "email-validator>=2.1",
+  "python-multipart>=0.0.9",
+  "sqlalchemy[asyncio]>=2.0.34,<2.1",
+  "asyncpg>=0.29",
+  "alembic>=1.13",
+  "geoalchemy2>=0.15",
+  "PyJWT>=2.8",
+  "argon2-cffi>=23.1",
+  "defusedxml>=0.7.1",
+  "nh3>=0.2.18",
+  "markdown-it-py>=3.0",
+  "Pillow>=10.4",
+  "uuid-utils>=0.9",
+  "httpx>=0.27",
+  "aiosmtplib>=3.0",
+  "redis>=5.0",
+  "taskiq>=0.11",
+  "taskiq-redis>=1.0",
+  "prometheus-client>=0.20",
+  "tzdata>=2024.1",
+]
+
+[project.scripts]
+kolesa-cli = "cli:main"
+
+[project.optional-dependencies]
+dev = [
+  "pytest>=8.0",
+  "pytest-asyncio>=0.23",
+  "respx>=0.21",
+  "testcontainers[postgres,redis]>=4.7",
+  "ruff>=0.6",
+  "mypy>=1.11",
+  "pip-audit>=2.7",
+  "pip-licenses>=5.0",
+  "locust>=2.29",
+]
+
+[tool.ruff]
+line-length = 110
+target-version = "py312"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP", "S", "ASYNC", "C4", "SIM", "RUF"]
+ignore = ["S101", "RUF001", "RUF002", "RUF003", "B008"]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/**" = ["S", "B"]
+
+[tool.mypy]
+python_version = "3.12"
+strict = true
+plugins = ["pydantic.mypy"]
+ignore_missing_imports = true
+
+[tool.pytest.ini_options]
+asyncio_mode = "auto"
+testpaths = ["tests"]
+markers = [
+  "integration: требует Docker (PostgreSQL+PostGIS, Valkey через Testcontainers)",
+  "contract: требует контейнер Valhalla",
+]

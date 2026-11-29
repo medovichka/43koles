@@ -1,0 +1,22 @@
+# Python / backend
+.venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+*.egg-info/
+uv.lock
+
+# Frontend
+frontend/node_modules/
+frontend/dist/
+frontend/.vite/
+frontend/src/shared/api/schema.d.ts
+
+# Секреты и локальные данные
+.env
+backend/.env
+frontend/.env.local
+data/
+*.log

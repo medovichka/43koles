@@ -35,18 +35,22 @@ TanStack Query (solid-query), Kobalte (a11y-примитивы), Leaflet (+marke
   участники, результаты, объявления, избранное, .ics, «поделиться»
 - ✅ Личный кабинет: заявки, статистика, избранное, профиль/аватар/приватность, уведомления + привязка VK, безопасность, заявка на статус организатора
 
+### Готово (страницы-заглушки реализованы)
+1. `RouteEditorPage` — редактор на карте: дебаунс 400 мс + AbortController → `POST /routing/route`, перетаскивание/вставка
+   опорных точек (≤25), режимы «по дорогам / прямые линии», КП/питание/вода/опасные участки, undo/redo,
+   автосохранение черновика, загрузка GPX, профиль высот, окна ACP, сохранение → `POST /organizer/routes`.
+2. `OrganizerPage` + `OrganizerEventPage` — список событий, мастер (основное → дистанции → заявки → результаты → объявления/команда),
+   обложка, модерация/отмена, заявки (таблица, bib, CSV), результаты (CSV-превью → публикация).
+3. `AdminPage` — очередь модерации, заявки организаторов, пользователи (роль/блокировка), журнал аудита.
+   В `MapController` добавлены `onMapClick` и `setEditorWaypoints`; в `types.ts` — типы результатов предпросмотра,
+   `OrganizerApplication*`, `AuditLogOut`.
+
 ### Осталось (в порядке приоритета)
-Сейчас на этих маршрутах стоят **заглушки** (`OrganizerPage`, `OrganizerEventPage`, `RouteEditorPage`, `AdminPage`):
-1. `RouteEditorPage` — редактор на карте: `useLatestRunner` (дебаунс 400 мс + AbortController) → `POST /routing/route`, перетаскивание/вставка опорных точек (≤25),
-   режимы «по дорогам / прямые линии», КП/питание/вода/опасные участки, undo/redo (`features/route-editor/history.ts`), автосохранение черновика
-   (`model.ts: saveDraft/loadDraft`), загрузка GPX (`FileDropzone` → `POST /organizer/routes/gpx`), профиль высот, сохранение `toSaveBody` → `POST /organizer/routes`.
-2. `OrganizerPage` + `OrganizerEventPage` — список событий (`GET /organizer/events`), мастер из шагов (основное → дистанции → маршруты → регистрация → превью),
-   обложка, отправка на модерацию/отмена, заявки (таблица, подтверждение, bib, CSV), результаты (импорт CSV: превью → сопоставление → публикация), объявления, команда.
-3. `AdminPage` — очередь модерации, заявки организаторов, пользователи, аудит, статистика.
 4. Вход через VK ID (PKCE) — страница-callback и `POST /auth/vk/exchange`.
-5. Service Worker (v1.1): кэш ассетов и последних просмотренных событий/маршрутов (`workbox-build` уже в devDependencies).
+5. Service Worker (v1.1): кэш ассетов (`workbox-build` уже в devDependencies).
 6. E2E/компонентные тесты (Playwright), аудит a11y (axe) и Lighthouse на реальной сборке.
 
-### Принятые допущения по контракту (сверить с OpenAPI после реализации backend)
-`GET /events/{id}/results|protocol`, `/users/me/registrations|results|notifications`, `POST /users/me/vk/link-code`, `POST /organizer-applications`
-(backend-модули registrations/results/notifications/admin ещё не написаны — типы в `shared/api/types.ts` приняты по ТЗ §6).
+### Принятые допущения по контракту (сверить с OpenAPI)
+`GET /events/{id}/results|protocol`, `/users/me/registrations|results|notifications`, `POST /users/me/vk/link-code`,
+`POST /organizer-applications` — backend-модули registrations/results/notifications/admin реализованы; эндпоинты есть
+в OpenAPI (`/api/openapi.json`). Сверить типы `shared/api/types.ts` через `npm run gen:api`.

@@ -1,0 +1,193 @@
+import { For, Show, createSignal } from "solid-js";
+import { A, useSearchParams } from "@solidjs/router";
+import { createQuery, useQueryClient } from "@tanstack/solid-query";
+import { usePageTitle } from "../app/title";
+import { api } from "../shared/api/session";
+import { qk } from "../shared/api/keys";
+import type {
+  AdminUserOut, AuditLogOut, OrganizerApplicationAdminOut, OrganizerEventListItem, Page, Role,
+} from "../shared/api/types";
+import { formatDateTime } from "../shared/lib/format";
+import { Button, ButtonLink } from "../shared/ui/button";
+import { Badge, Card, EmptyState, ErrorState, Skeleton } from "../shared/ui/display";
+import { SelectField, TextArea, TextField } from "../shared/ui/fields";
+import { Dialog, Tabs } from "../shared/ui/overlays";
+import { DataTable, type Column } from "../shared/ui/table";
+import { toast } from "../shared/ui/toast";
+
+export default function AdminPage() {
+  usePageTitle("Панель модерации");
+  const qc = useQueryClient();
+  const [sp, setSp] = useSearchParams();
+  const tab = () => (Array.isArray(sp.tab) ? sp.tab[0] : sp.tab) ?? "events";
+
+  const [rejectTarget, setRejectTarget] = createSignal<{ kind: "event" | "app"; id: string; title: string } | null>(null);
+  const [reason, setReason] = createSignal("");
+
+  const eventsQ = createQuery(() => ({
+    queryKey: qk.admin.queue, enabled: tab() === "events",
+    queryFn: ({ signal }) => api.get<Page<OrganizerEventListItem>>("/admin/events", { query: { status: "pending_review", limit: 50 }, signal }),
+  }));
+  const appsQ = createQuery(() => ({
+    queryKey: qk.admin.applications("pending"), enabled: tab() === "applications",
+    queryFn: ({ signal }) => api.get<Page<OrganizerApplicationAdminOut>>("/admin/organizer-applications", { query: { status: "pending", limit: 50 }, signal }),
+  }));
+  const [userSearch, setUserSearch] = createSignal("");
+  const usersQ = createQuery(() => ({
+    queryKey: qk.admin.users(userSearch()), enabled: tab() === "users",
+    queryFn: ({ signal }) => api.get<Page<AdminUserOut>>("/admin/users", { query: { q: userSearch() || undefined, limit: 50 }, signal }),
+  }));
+  const [auditAction, setAuditAction] = createSignal("");
+  const auditQ = createQuery(() => ({
+    queryKey: qk.admin.audit(auditAction()), enabled: tab() === "audit",
+    queryFn: ({ signal }) => api.get<Page<AuditLogOut>>("/admin/audit-log", { query: { action: auditAction() || undefined, limit: 50 }, signal }),
+  }));
+
+  const approveEvent = async (id: string) => {
+    try {
+      await api.post(`/admin/events/${id}/approve`);
+      toast.success("Событие опубликовано");
+      void qc.invalidateQueries({ queryKey: qk.admin.all });
+      void qc.invalidateQueries({ queryKey: qk.events.all });
+    } catch (err) { toast.error(err instanceof Error ? err.message : "Ошибка одобрения"); }
+  };
+
+  const approveApp = async (id: string) => {
+    try {
+      await api.post(`/admin/organizer-applications/${id}/approve`);
+      toast.success("Заявка одобрена, роль организатора выдана");
+      void qc.invalidateQueries({ queryKey: qk.admin.all });
+    } catch (err) { toast.error(err instanceof Error ? err.message : "Ошибка одобрения"); }
+  };
+
+  const confirmReject = async (e: SubmitEvent) => {
+    e.preventDefault();
+    const t = rejectTarget();
+    if (!t || reason().trim().length < 3) return toast.error("Укажите причину (минимум 3 символа)");
+    try {
+      const path = t.kind === "event" ? `/admin/events/${t.id}/reject` : `/admin/organizer-applications/${t.id}/reject`;
+      await api.post(path, { reason: reason().trim() });
+      toast.success("Отклонено");
+      setRejectTarget(null); setReason("");
+      void qc.invalidateQueries({ queryKey: qk.admin.all });
+    } catch (err) { toast.error(err instanceof Error ? err.message : "Ошибка отклонения"); }
+  };
+
+  const patchUser = async (id: string, body: { role?: Role; blocked?: boolean }) => {
+    try {
+      await api.patch(`/admin/users/${id}`, body);
+      toast.success("Пользователь обновлён");
+      void qc.invalidateQueries({ queryKey: qk.admin.all });
+    } catch (err) { toast.error(err instanceof Error ? err.message : "Ошибка обновления"); }
+  };
+
+  const userCols: Column<AdminUserOut>[] = [
+    { key: "user", header: "Пользователь", cell: (u) => <div><b>{u.last_name} {u.first_name}</b><p class="text-xs text-muted">{u.email}</p></div> },
+    { key: "role", header: "Роль", cell: (u) => (
+      <SelectField label="Роль" hideLabel value={u.role} onChange={(r) => void patchUser(u.id, { role: r as Role })}
+        options={[{ value: "athlete", label: "athlete" }, { value: "organizer", label: "organizer" }, { value: "admin", label: "admin" }]} />
+    ) },
+    { key: "st", header: "Статус", cell: (u) => (u.blocked_at ? <Badge tone="danger">Заблокирован</Badge> : <Badge tone="success">Активен</Badge>) },
+    { key: "act", header: "Блокировка", align: "right", cell: (u) => (
+      <Button size="sm" variant={u.blocked_at ? "secondary" : "danger"} onClick={() => void patchUser(u.id, { blocked: !u.blocked_at })}>
+        {u.blocked_at ? "Разблокировать" : "Заблокировать"}
+      </Button>
+    ) },
+  ];
+
+  const auditCols: Column<AuditLogOut>[] = [
+    { key: "ts", header: "Время", cell: (a) => formatDateTime(a.created_at) },
+    { key: "act", header: "Действие", cell: (a) => <code class="text-xs">{a.action}</code> },
+    { key: "ent", header: "Объект", cell: (a) => `${a.entity_type}${a.entity_id ? `:${a.entity_id.slice(0, 8)}` : ""}` },
+    { key: "actor", header: "Субъект", cell: (a) => a.actor_email ?? a.actor_id ?? "system" },
+    { key: "ip", header: "IP", hideBelow: "md", cell: (a) => a.ip ?? "—" },
+  ];
+
+  return (
+    <div class="mx-auto flex w-full max-w-6xl flex-col gap-5 px-4 py-6">
+      <header><h1>Модерация и администрирование</h1></header>
+      <Tabs label="Разделы администрирования" value={tab()} onChange={(v) => setSp({ tab: v }, { replace: true })}
+        items={[
+          { value: "events", label: "События на модерации", icon: "flag", count: eventsQ.data?.items.length },
+          { value: "applications", label: "Заявки организаторов", icon: "user", count: appsQ.data?.items.length },
+          { value: "users", label: "Пользователи", icon: "users" },
+          { value: "audit", label: "Журнал аудита", icon: "shield" },
+        ]}
+        panels={{
+          events: () => (
+            <Show when={!eventsQ.isError} fallback={<ErrorState error={eventsQ.error} onRetry={() => void eventsQ.refetch()} />}>
+              <Show when={!eventsQ.isPending} fallback={<Skeleton lines={4} />}>
+                <Show when={eventsQ.data?.items.length} fallback={<EmptyState icon="check-circle" title="Очередь модерации пуста" />}>
+                  <ul class="flex flex-col gap-3">
+                    <For each={eventsQ.data!.items}>
+                      {(ev) => (
+                        <li><Card class="flex flex-wrap items-center gap-3">
+                          <div class="min-w-0 flex-1">
+                            <A href={`/events/${ev.slug}`} class="text-base font-semibold text-fg">{ev.title}</A>
+                            <p class="text-sm text-muted">{ev.discipline.title} · {formatDateTime(ev.start_at)}</p>
+                          </div>
+                          <Button size="sm" variant="primary" icon="check" onClick={() => void approveEvent(ev.id)}>Утвердить</Button>
+                          <Button size="sm" variant="danger" icon="x" onClick={() => setRejectTarget({ kind: "event", id: ev.id, title: ev.title })}>Отклонить</Button>
+                        </Card></li>
+                      )}
+                    </For>
+                  </ul>
+                </Show>
+              </Show>
+            </Show>
+          ),
+          applications: () => (
+            <Show when={!appsQ.isError} fallback={<ErrorState error={appsQ.error} onRetry={() => void appsQ.refetch()} />}>
+              <Show when={!appsQ.isPending} fallback={<Skeleton lines={4} />}>
+                <Show when={appsQ.data?.items.length} fallback={<EmptyState icon="user" title="Нет ожидающих заявок" />}>
+                  <ul class="flex flex-col gap-3">
+                    <For each={appsQ.data!.items}>
+                      {(a) => (
+                        <li><Card class="flex flex-col gap-2">
+                          <div class="flex flex-wrap items-center justify-between gap-2">
+                            <div><b>{a.user.last_name} {a.user.first_name}</b> <span class="text-sm text-muted">({a.user.email})</span></div>
+                            <span class="text-xs text-muted">{formatDateTime(a.created_at)}</span>
+                          </div>
+                          <p class="text-sm">{a.motivation}</p>
+                          <div class="flex gap-2">
+                            <Button size="sm" variant="primary" onClick={() => void approveApp(a.id)}>Одобрить</Button>
+                            <Button size="sm" variant="danger" onClick={() => setRejectTarget({ kind: "app", id: a.id, title: a.user.email })}>Отклонить</Button>
+                          </div>
+                        </Card></li>
+                      )}
+                    </For>
+                  </ul>
+                </Show>
+              </Show>
+            </Show>
+          ),
+          users: () => (
+            <div class="flex flex-col gap-4">
+              <TextField type="search" label="Поиск по имени или e-mail" class="max-w-sm" value={userSearch()} onInput={setUserSearch} />
+              <Show when={!usersQ.isPending} fallback={<Skeleton lines={5} />}>
+                <DataTable caption="Пользователи" rows={usersQ.data?.items ?? []} rowKey={(u) => u.id} columns={userCols} empty={<EmptyState icon="users" title="Не найдено" />} />
+              </Show>
+            </div>
+          ),
+          audit: () => (
+            <div class="flex flex-col gap-4">
+              <TextField label="Фильтр по action" class="max-w-sm" placeholder="Напр. event.approved" value={auditAction()} onInput={setAuditAction} />
+              <Show when={!auditQ.isPending} fallback={<Skeleton lines={5} />}>
+                <DataTable caption="Журнал аудита" rows={auditQ.data?.items ?? []} rowKey={(a) => String(a.id)} columns={auditCols} empty={<EmptyState icon="shield" title="Записей нет" />} />
+              </Show>
+            </div>
+          ),
+        }} />
+
+      <Dialog open={!!rejectTarget()} onOpenChange={(o) => !o && setRejectTarget(null)} title={`Отклонить: ${rejectTarget()?.title ?? ""}`} size="sm">
+        <form class="flex flex-col gap-4" onSubmit={confirmReject}>
+          <TextArea label="Причина отклонения" required rows={3} value={reason()} onInput={setReason} />
+          <div class="flex justify-end gap-2">
+            <Button variant="ghost" onClick={() => setRejectTarget(null)}>Отмена</Button>
+            <Button type="submit" variant="danger">Отклонить</Button>
+          </div>
+        </form>
+      </Dialog>
+    </div>
+  );
+}
