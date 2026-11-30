@@ -46,6 +46,12 @@ alembic upgrade head                         # 80 + 7 SQL-инструкций �
 
 ## 3. Frontend
 
+> **Деплой на сервер:** `frontend/dist` не хранится в git и не собирается `docker compose up --build`.
+> Контейнер `proxy` монтирует уже собранный `./frontend/dist` (read-only), поэтому после `git pull`
+> нужно пересобрать SPA: `./scripts/deploy.sh` (сборка + compose) или вручную
+> `cd frontend && npm ci && npm run build`, затем `docker compose up -d --build`.
+> Без этого backend обновится, а на сайте останется старая сборка фронтенда.
+
 ```bash
 cd frontend
 npm install

@@ -127,7 +127,9 @@ services:
   #
   # Домен и пароль заданы в Caddyfile (SITE_ADDRESS по умолчанию — localhost;
   # раскомментируйте переменную ниже, чтобы включить домен).
-  # SPA берётся из ./frontend/dist — его надо собрать: cd frontend && npm run build
+  # SPA берётся из ./frontend/dist — dist НЕ собирается этим compose-файлом и не лежит в git.
+  # После git pull обязательно пересобрать SPA: ./scripts/deploy.sh  (или cd frontend && npm ci && npm run build)
+  # Иначе backend обновится, а сайт продолжит отдавать старую сборку.
   proxy:
     image: caddy:latest
     restart: unless-stopped
