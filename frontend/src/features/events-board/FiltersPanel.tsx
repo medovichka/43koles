@@ -1,5 +1,6 @@
 import type { Component } from "solid-js";
 import { For, Show, createEffect, createSignal, on, onCleanup } from "solid-js";
+import { Dynamic } from "solid-js/web";
 import { isAuthed } from "../../shared/api/session";
 import { DEFAULT_TZ } from "../../shared/lib/format";
 import { Button } from "../../shared/ui/button";
@@ -47,11 +48,19 @@ export const FiltersPanel: Component<FiltersPanelProps> = (props) => {
 
   return (
     <section aria-label="Фильтры событий" class="flex flex-col gap-3">
-      <div role="search">
+      {/* <search> — нативная семантика поиска/фильтров. Тег создаётся строкой через Dynamic: в JSX элемент
+          `<search>` затеняет замерный `search()` (тот же идентификатор), и компилятор Solid воспринимает его как компонент. */}
+      <Dynamic component="search" class="block">
         <TextField type="search" label="Поиск по названию, месту, адресу" hideLabel placeholder="Поиск: «кубок», «Слободской»…" value={text()} onInput={onSearch} />
-      </div>
-      <div class="scroll-thin -mx-4 flex gap-2 overflow-x-auto px-4 pb-1 md:mx-0 md:flex-wrap md:overflow-visible md:px-0">
-        <Show when={!props.archived} fallback={<For each={years()}>{(y) => <Chip selected={year() === y} onToggle={(on) => patch(on ? yearSpan(y) : { from: undefined, to: undefined })}>{y}</Chip>}</For>}>
+      </Dynamic>
+      <div class="fade-x -mx-4 flex gap-2 overflow-x-auto px-4 pb-1 md:mx-0 md:flex-wrap md:overflow-visible md:px-0">
+        <Show when={!props.archived} fallback={
+          <>
+            {/* «Все годы» — явный возврат ко всему архиву: иначе после выбора года не видно, как его снять */}
+            <Chip selected={year() === null} onToggle={() => patch({ from: undefined, to: undefined })}>Все годы</Chip>
+            <For each={years()}>{(y) => <Chip selected={year() === y} onToggle={(on) => patch(on ? yearSpan(y) : { from: undefined, to: undefined })}>{y}</Chip>}</For>
+          </>
+        }>
           <For each={PRESETS}>{(p) => <Chip selected={preset() === p.id} icon="calendar" onToggle={(on) => patch(on ? presetRange(p.id, new Date(), DEFAULT_TZ) : { from: undefined, to: undefined })}>{p.label}</Chip>}</For>
         </Show>
         <span class="mx-1 hidden w-px self-stretch bg-border md:block" aria-hidden="true" />

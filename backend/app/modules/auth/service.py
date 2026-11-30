@@ -15,18 +15,18 @@ from app.core.config import Settings
 from app.core.errors import AppError, validation_error
 from app.core.rate_limit import LoginThrottle
 from app.core.security import (
-    burn_password_time, create_access_token, hash_password, new_csrf_token, new_opaque_token,
-    password_needs_rehash, sha256_hex, validate_password_strength, verify_password,
+    burn_password_time, create_access_token, decode_access_token, hash_password, new_csrf_token,
+    new_opaque_token, password_needs_rehash, sha256_hex, validate_password_strength, verify_password,
 )
 from app.core.text import utcnow
 from app.integrations.email import SmtpMailer
 from app.modules.auth.mail import password_reset_message, verify_email_message
 from app.modules.auth.models import OneTimeToken, RefreshToken
 from app.modules.auth.repository import AuthRepository
-from app.modules.auth.schemas import RegisterIn, VkExchangeIn
+from app.modules.auth.schemas import RegisterIn, SessionOut, VkExchangeIn
 from app.modules.users.models import User
 from app.modules.users.schemas import UserOut
-from app.modules.users.service import UsersService, invalidate_auth_state
+from app.modules.users.service import UsersService, get_auth_state, invalidate_auth_state
 
 log = logging.getLogger(__name__)
 RESEND_COOLDOWN_S = 120
@@ -88,6 +88,33 @@ class AuthService:
             user_id=str(user.id), role=user.role, ver=user.token_version, key=s.jwt_secret.get_secret_value(),
             kid=s.jwt_kid, ttl_seconds=s.access_ttl_minutes * 60)
         return IssuedSession(access, s.access_ttl_minutes * 60, raw, new_csrf_token(), await self.users.to_out(user))
+
+    async def extend_access(self, token: str) -> SessionOut:
+        """Продление access-токена без ротации refresh: перезагрузка страницы (F5) не тратит refresh-токен.
+
+        Мобильный браузер может отправить два параллельных /auth/refresh с одной cookie — ротация с
+        детекцией кражи считает это повторным использованием и отзывает всю семью сессий. Поэтому
+        восстановление при загрузке идёт сюда: подпись проверяется, срок не важен (клиент мог проспать),
+        а актуальность версии, блокировка и удаление — по auth_state, как у обычного access-токена.
+        """
+        claims = decode_access_token(token, self.settings.jwt_keys, verify_exp=False)
+        user_id = uuid.UUID(claims.sub)
+        state = await get_auth_state(self.session, self.cache, user_id)
+        if state is None or state["deleted"]:
+            raise AppError("token_revoked", "Учётная запись не найдена")
+        if int(state["ver"]) != claims.ver:
+            raise AppError("token_revoked", "Токен аннулирован (смена пароля, роли или блокировка)")
+        if state["blocked"]:
+            raise AppError("user_blocked", "Учётная запись заблокирована")
+        s = self.settings
+        access, _ = create_access_token(
+            user_id=str(user_id), role=str(state["role"]), ver=int(state["ver"]), key=s.jwt_secret.get_secret_value(),
+            kid=s.jwt_kid, ttl_seconds=s.access_ttl_minutes * 60)
+        user = await self.user_repo.get(user_id)
+        if user is None:
+            raise AppError("token_revoked", "Учётная запись не найдена")
+        return SessionOut(
+            access_token=access, expires_in=s.access_ttl_minutes * 60, user=await self.users.to_out(user))
 
     async def _make_one_time(self, user_id: uuid.UUID, purpose: str, ttl: timedelta) -> str:
         raw = new_opaque_token()

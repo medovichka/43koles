@@ -3,6 +3,7 @@ import { For, Show, createUniqueId, splitProps } from "solid-js";
 import { cn } from "./cn";
 import { Icon } from "./icon";
 
+/** Поле с невалидным значением (aria-invalid или нативный :user-invalid) — красная рамка (правило в index.css). */
 export const inputClass =
   "block w-full min-h-tap rounded-xl border border-border-strong bg-surface px-3 py-2 text-base text-fg placeholder:text-muted " +
   "transition-colors hover:border-accent/60 focus-visible:border-accent disabled:cursor-not-allowed disabled:opacity-50 " +
@@ -14,30 +15,57 @@ export interface FieldShellProps {
   error?: string | undefined;
   required?: boolean;
   class?: string;
-  /** (id поля, id описания) → элемент управления */
-  children: (ids: { id: string; describedBy: string | undefined; invalid: boolean }) => JSX.Element;
+  /** (id поля, id описания, id текста ошибки, id подсказки) → элемент управления */
+  children: (ids: { id: string; describedBy: string | undefined; errorId: string | undefined; hintId: string | undefined }) => JSX.Element;
   hideLabel?: boolean;
 }
 
-/** Обёртка поля: label, подсказка, ошибка; связывает их через for / aria-describedby / aria-invalid. */
+/**
+ * Обёртка поля: label, подсказка, ошибка; `for` / `aria-describedby`.
+ * Сообщение об ошибке живёт в одном месте — под полем; сам элемент управления сообщает о ней
+ * через `errorProps` (aria-invalid + id текста в aria-describedby), а нативное несоблюдение ограничений
+ * подсвечивается `:user-invalid` без скриптов. Значит, первая отрисовка (SSR, пустая форма) — уже верная.
+ */
 export function FieldShell(props: FieldShellProps) {
   const id = createUniqueId();
   const descId = `${id}-desc`;
   const errId = `${id}-err`;
-  const describedBy = () => [props.hint ? descId : "", props.error ? errId : ""].filter(Boolean).join(" ") || undefined;
   return (
     <div class={cn("flex flex-col gap-1.5", props.class)}>
       <label for={id} class={cn("text-sm font-medium text-fg", props.hideLabel && "visually-hidden")}>
         {props.label}
         <Show when={props.required}><span class="ml-0.5 text-danger" aria-hidden="true">*</span></Show>
       </label>
-      {props.children({ id, describedBy: describedBy(), invalid: !!props.error })}
+      {props.children({
+        id,
+        describedBy: [props.hint ? descId : "", props.error ? errId : ""].filter(Boolean).join(" ") || undefined,
+        errorId: props.error ? errId : undefined,
+        hintId: props.hint ? descId : undefined,
+      })}
       <Show when={props.hint}><p id={descId} class="text-xs text-muted">{props.hint}</p></Show>
       <Show when={props.error}>
-        <p id={errId} role="alert" class="flex items-center gap-1 text-sm text-danger"><Icon name="alert" size={14} />{props.error}</p>
+        <p id={errId} class="flex items-center gap-1 text-sm text-danger"><Icon name="alert" size={14} />{props.error}</p>
       </Show>
     </div>
   );
+}
+
+/**
+ * Атрибуты состояния ошибки для элемента управления. `aria-describedby` собирается из подсказки (`hintId`)
+ * и видимого текста ошибки (`errorId`) — обе части приходят из FieldShell, поэтому подсказка не теряется,
+ * когда появляется ошибка. `aria-invalid="false"` ставится в явном виде: Firefox и Safari иначе
+ * объявляют пустое обязательное поле невалидным ещё до взаимодействия (гайд accessible-error-announcement).
+ * `data-error` + `data-observed` — для аннонсера ошибок (shared/lib/formFeedback.ts).
+ */
+export function errorProps(error: string | undefined, errorId: string | undefined, hintId?: string) {
+  const describedBy = [hintId, error ? errorId : undefined].filter(Boolean).join(" ") || undefined;
+  // Ключи DOM-атрибутов, а не идентификаторов: Solid доносит их в элемент только так —
+  // «aria-invalid»/«data-error» в объекте попали бы в data-custom последним атрибутом.
+  return {
+    "aria-invalid": error ? ("true" as const) : ("false" as const),
+    "aria-describedby": describedBy,
+    "data-error": error ? errorId : undefined,
+  };
 }
 
 interface BaseFieldProps {
@@ -61,6 +89,8 @@ export interface TextFieldProps extends BaseFieldProps {
   min?: number | string;
   max?: number | string;
   step?: number | string;
+  minLength?: number;
+  pattern?: string;
   disabled?: boolean;
   readOnly?: boolean;
   onBlur?: () => void;
@@ -72,9 +102,10 @@ export const TextField: Component<TextFieldProps> = (props) => (
     {(a) => (
       <input
         id={a.id} ref={props.ref} name={props.name} type={props.type ?? "text"} value={props.value} placeholder={props.placeholder}
-        autocomplete={props.autocomplete} inputmode={props.inputmode} maxLength={props.maxLength} min={props.min} max={props.max}
+        autocomplete={props.autocomplete} inputmode={props.inputmode} maxLength={props.maxLength} minLength={props.minLength}
+        pattern={props.pattern} min={props.min} max={props.max}
         step={props.step} disabled={props.disabled} readOnly={props.readOnly} required={props.required}
-        aria-invalid={a.invalid ? "true" : undefined} aria-describedby={a.describedBy} class={inputClass}
+        class={inputClass} {...errorProps(props.error, a.errorId, a.hintId)}
         onInput={(e) => props.onInput(e.currentTarget.value)} onBlur={() => props.onBlur?.()}
       />
     )}
@@ -98,7 +129,7 @@ export const TextArea: Component<TextAreaProps> = (props) => (
       <>
         <textarea
           id={a.id} name={props.name} rows={props.rows ?? 4} maxLength={props.maxLength} placeholder={props.placeholder} disabled={props.disabled}
-          aria-invalid={a.invalid ? "true" : undefined} aria-describedby={a.describedBy} value={props.value}
+          value={props.value} required={props.required} {...errorProps(props.error, a.errorId, a.hintId)}
           class={cn(inputClass, "resize-y", props.mono && "font-mono text-sm")} onInput={(e) => props.onInput(e.currentTarget.value)}
         />
         <Show when={props.maxLength}>
@@ -126,7 +157,7 @@ export function SelectField<V extends string = string>(props: SelectFieldProps<V
       {(a) => (
         <div class="relative">
           <select
-            id={a.id} name={props.name} disabled={props.disabled} aria-invalid={a.invalid ? "true" : undefined} aria-describedby={a.describedBy}
+            id={a.id} name={props.name} disabled={props.disabled} {...errorProps(props.error, a.errorId, a.hintId)}
             class={cn(inputClass, "appearance-none pr-10")} value={props.value} onChange={(e) => props.onChange(e.currentTarget.value as V)}
           >
             <Show when={props.placeholder}><option value="" disabled selected={props.value === ""}>{props.placeholder}</option></Show>
@@ -148,20 +179,25 @@ export interface CheckboxProps {
   disabled?: boolean;
   class?: string;
   name?: string;
+  /** Доступ к элементу: фокус на ошибку после неудачной отправки формы */
+  ref?: (el: HTMLInputElement) => void;
 }
 
 export const Checkbox: Component<CheckboxProps> = (props) => {
   const id = createUniqueId();
+  const errId = `${id}-err`;
   return (
     <div class={cn("flex flex-col gap-1", props.class)}>
       <label for={id} class="flex min-h-tap cursor-pointer items-start gap-3 py-1 text-sm">
         <input
-          id={id} type="checkbox" name={props.name} checked={props.checked} disabled={props.disabled} aria-invalid={props.error ? "true" : undefined}
+          id={id} type="checkbox" name={props.name} checked={props.checked} disabled={props.disabled}
+          ref={(el) => { el.setCustomValidity(props.error ?? ""); props.ref?.(el); }}
+          {...errorProps(props.error, errId, props.hint ? `${id}-hint` : undefined)}
           class="mt-0.5 h-5 w-5 shrink-0 rounded border-border-strong accent-[rgb(var(--accent))]" onChange={(e) => props.onChange(e.currentTarget.checked)}
         />
-        <span class="text-fg">{props.label}<Show when={props.hint}><span class="mt-0.5 block text-xs text-muted">{props.hint}</span></Show></span>
+        <span class="text-fg">{props.label}<Show when={props.hint}><span id={`${id}-hint`} class="mt-0.5 block text-xs text-muted">{props.hint}</span></Show></span>
       </label>
-      <Show when={props.error}><p role="alert" class="ml-8 text-sm text-danger">{props.error}</p></Show>
+      <Show when={props.error}><p id={errId} class="ml-8 flex items-center gap-1 text-sm text-danger"><Icon name="alert" size={14} />{props.error}</p></Show>
     </div>
   );
 };

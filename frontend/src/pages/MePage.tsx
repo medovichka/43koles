@@ -2,7 +2,7 @@ import { useSearchParams } from "@solidjs/router";
 import { Show } from "solid-js";
 import { usePageTitle } from "../app/title";
 import { user } from "../shared/api/session";
-import { Badge } from "../shared/ui/display";
+import { Badge, Skeleton } from "../shared/ui/display";
 import { ButtonLink } from "../shared/ui/button";
 import { Tabs } from "../shared/ui/overlays";
 import { FavoritesTab } from "../features/profile/FavoritesTab";
@@ -37,7 +37,8 @@ export default function MePage() {
               { value: "favorites", label: "Избранное", icon: "heart" }, { value: "profile", label: "Профиль", icon: "user" },
               { value: "notifications", label: "Уведомления", icon: "bell" }, { value: "security", label: "Безопасность", icon: "lock" },
             ]}
-            panels={{ registrations: () => <RegistrationsTab />, stats: () => <StatsTab />, favorites: () => <FavoritesTab />, profile: () => <ProfileTab />, notifications: () => <NotificationsTab />, security: () => <SecurityTab /> }} />
+            panels={{ registrations: () => <RegistrationsTab />, stats: () => <StatsTab />, favorites: () => <FavoritesTab />, profile: () => <ProfileTab />, notifications: () => <NotificationsTab />, security: () => <SecurityTab /> }}
+            fallback={() => <Skeleton lines={5} />} />
         </div>
       )}
     </Show>

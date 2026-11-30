@@ -49,12 +49,17 @@ export default function EventPage() {
     if (!isAuthed()) { toast.info("Войдите, чтобы добавлять события в избранное"); nav(`/auth/login?next=${encodeURIComponent(loc.pathname + loc.search)}`); return; }
     fav.mutate({ id: e.id, on: !e.is_favorite });
   };
+  /**
+   * В мессенджеры отдаём /share/… — там сервер отдаёт OG-разметку для превью; в буфер обмена — канонический
+   * адрес события, чтобы получатель не попадал на промежуточный редирект с meta refresh.
+   */
   const share = async () => {
     const e = q.data!;
-    const url = `${location.origin}/share/events/${e.slug}`;        // страница с OG-метатегами для соцсетей и мессенджеров
+    const canonical = `${location.origin}/events/${encodeURIComponent(e.slug)}`;
+    const ogUrl = `${location.origin}/share/events/${encodeURIComponent(e.slug)}`;
     try {
-      if (navigator.share) await navigator.share({ title: e.title, url });
-      else { await navigator.clipboard.writeText(url); toast.success("Ссылка скопирована"); }
+      if (navigator.share) await navigator.share({ title: e.title, url: ogUrl });
+      else { await navigator.clipboard.writeText(canonical); toast.success("Ссылка на событие скопирована"); }
     } catch { /* пользователь закрыл диалог «Поделиться» */ }
   };
 
@@ -78,7 +83,10 @@ export default function EventPage() {
           ]);
           return (
             <article class="mx-auto w-full max-w-6xl px-4 py-5">
-              <Show when={e().cover_url}><img src={e().cover_url!} alt="" width="1600" height="900" decoding="async" class="mb-5 aspect-[16/7] w-full rounded-2xl border border-border object-cover" /></Show>
+              {/* Обложка — вероятный LCP при прямом переходе: высокий приоритет и без lazy-загрузки */}
+              <Show when={e().cover_url}>
+                <img src={e().cover_url!} alt="" width="1600" height="900" fetchpriority="high" decoding="async" class="mb-5 aspect-[16/7] w-full rounded-2xl border border-border object-cover" />
+              </Show>
               <nav aria-label="Хлебные крошки" class="mb-3 text-sm text-muted"><A href="/">Календарь</A> <span aria-hidden="true">/</span> <span>{e().title}</span></nav>
               <header class="flex flex-col gap-3">
                 <div class="flex flex-wrap items-center gap-2">
@@ -123,7 +131,8 @@ export default function EventPage() {
                       route: () => <RouteTab event={e()} />,
                       participants: () => <ParticipantsTab event={e()} />,
                       results: () => <ResultsTab event={e()} />,
-                    }} />
+                    }}
+                    fallback={() => <div class="flex flex-col gap-3" aria-hidden="true"><Skeleton class="h-10 w-full" /><Skeleton lines={6} /></div>} />
                 </div>
                 <aside class="flex min-w-0 flex-col gap-4 lg:sticky lg:top-20 lg:self-start" aria-label="Информация и регистрация">
                   <RegistrationCard event={e()} />

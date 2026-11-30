@@ -143,20 +143,22 @@ def create_access_token(
     return token, exp
 
 
-def decode_access_token(token: str, keys: dict[str, str], *, now: datetime | None = None) -> AccessClaims:
-    """Проверяет подпись (ключ выбирается по kid) и срок. Бросает AppError(401)."""
+def decode_access_token(token: str, keys: dict[str, str], *, now: datetime | None = None, verify_exp: bool = True) -> AccessClaims:
+    """Проверяет подпись (ключ выбирается по kid) и срок. Бросает AppError(401).
+
+    `verify_exp=False` — для заведомо живой сессии: проверяется только подпись (продление access-токена).
+    """
     try:
         header = jwt.get_unverified_header(token)
         key = keys.get(header.get("kid", ""))
         if key is None or header.get("alg") != ACCESS_ALG:
             raise AppError("unauthorized", "Неизвестный ключ подписи")
-        options: dict[str, Any] = {"require": ["exp", "sub", "jti", "ver", "role"]}
-        if now is not None:  # детерминированная проверка срока в тестах
-            payload = jwt.decode(token, key, algorithms=[ACCESS_ALG], options={**options, "verify_exp": False})
-            if int(payload["exp"]) <= int(now.timestamp()):
-                raise jwt.ExpiredSignatureError()
-        else:
-            payload = jwt.decode(token, key, algorithms=[ACCESS_ALG], options=options)
+        # Срок проверяем сами в двух случаях: при продлении (`verify_exp=False`) и в тестах с фиксированным `now`
+        data: dict[str, Any] = {"require": ["exp", "sub", "jti", "ver", "role"]}
+        manual_exp = not verify_exp or now is not None
+        payload = jwt.decode(token, key, algorithms=[ACCESS_ALG], options={**data, "verify_exp": not manual_exp})  # type: ignore[arg-type]
+        if verify_exp and now is not None and int(payload["exp"]) <= int(now.timestamp()):
+            raise jwt.ExpiredSignatureError()
     except jwt.ExpiredSignatureError as exc:
         raise AppError("token_expired", "Access-токен просрочен") from exc
     except jwt.InvalidTokenError as exc:

@@ -1,6 +1,6 @@
 import { For, Show, createSignal } from "solid-js";
 import { A, useSearchParams } from "@solidjs/router";
-import { createQuery, useQueryClient } from "@tanstack/solid-query";
+import { createQuery, keepPreviousData, useQueryClient } from "@tanstack/solid-query";
 import { usePageTitle } from "../app/title";
 import { api } from "../shared/api/session";
 import { qk } from "../shared/api/keys";
@@ -36,11 +36,13 @@ export default function AdminPage() {
   const usersQ = createQuery(() => ({
     queryKey: qk.admin.users(userSearch()), enabled: tab() === "users",
     queryFn: ({ signal }) => api.get<Page<AdminUserOut>>("/admin/users", { query: { q: userSearch() || undefined, limit: 50 }, signal }),
+    placeholderData: keepPreviousData,   // ввод в поиске не сбрасывает таблицу в скелетон
   }));
   const [auditAction, setAuditAction] = createSignal("");
   const auditQ = createQuery(() => ({
     queryKey: qk.admin.audit(auditAction()), enabled: tab() === "audit",
     queryFn: ({ signal }) => api.get<Page<AuditLogOut>>("/admin/audit-log", { query: { action: auditAction() || undefined, limit: 50 }, signal }),
+    placeholderData: keepPreviousData,
   }));
 
   const approveEvent = async (id: string) => {
@@ -121,9 +123,9 @@ export default function AdminPage() {
                   <ul class="flex flex-col gap-3">
                     <For each={eventsQ.data!.items}>
                       {(ev) => (
-                        <li><Card class="flex flex-wrap items-center gap-3">
+                        <li><Card class="row-card flex flex-wrap items-center gap-3">
                           <div class="min-w-0 flex-1">
-                            <A href={`/events/${ev.slug}`} class="text-base font-semibold text-fg">{ev.title}</A>
+                            <A href={`/events/${ev.slug}`} class="row-link text-base font-semibold text-fg">{ev.title}</A>
                             <p class="text-sm text-muted">{ev.discipline.title} · {formatDateTime(ev.start_at)}</p>
                           </div>
                           <Button size="sm" variant="primary" icon="check" onClick={() => void approveEvent(ev.id)}>Утвердить</Button>
@@ -177,7 +179,8 @@ export default function AdminPage() {
               </Show>
             </div>
           ),
-        }} />
+        }}
+        fallback={() => <Skeleton lines={5} />} />
 
       <Dialog open={!!rejectTarget()} onOpenChange={(o) => !o && setRejectTarget(null)} title={`Отклонить: ${rejectTarget()?.title ?? ""}`} size="sm">
         <form class="flex flex-col gap-4" onSubmit={confirmReject}>

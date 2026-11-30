@@ -1,5 +1,5 @@
 import type { Component, JSX } from "solid-js";
-import { For, Show } from "solid-js";
+import { For, Show, Suspense } from "solid-js";
 import { Dialog as KDialog } from "@kobalte/core/dialog";
 import { Tabs as KTabs } from "@kobalte/core/tabs";
 import { cn } from "./cn";
@@ -117,14 +117,21 @@ export interface TabsProps {
   /** Рендер панелей: монтируется только активная (ленивые вкладки) */
   panels: Record<string, () => JSX.Element>;
   class?: string;
+  /** Скелетон первой загрузки панели: тот же размер, что у будущей таблицы, чтобы не было рывка макета */
+  fallback?: (value: string) => JSX.Element;
 }
 
+/**
+ * Вкладки: Kobalte (roving tabindex, стрелки, Home/End), переключение с URL.
+ * Выбранная вкладка прокручивается в видимую область — на мобильном ряд не помещается.
+ */
 export const Tabs: Component<TabsProps> = (props) => (
   <KTabs value={props.value} onChange={props.onChange} class={props.class}>
-    <KTabs.List aria-label={props.label} class="scroll-thin flex gap-1 overflow-x-auto border-b border-border" >
+    <KTabs.List aria-label={props.label} class="scroll-thin fade-x flex gap-1 overflow-x-auto border-b border-border">
       <For each={props.items.filter((i) => !i.hidden)}>
         {(t) => (
           <KTabs.Trigger value={t.value}
+            onClick={(e: MouseEvent) => (e.currentTarget as HTMLElement).scrollIntoView({ block: "nearest", inline: "nearest" })}
             class="relative inline-flex min-h-tap shrink-0 items-center gap-1.5 whitespace-nowrap px-4 text-sm font-medium text-muted transition-colors hover:text-fg data-[selected]:text-accent data-[selected]:after:absolute data-[selected]:after:inset-x-3 data-[selected]:after:bottom-0 data-[selected]:after:h-0.5 data-[selected]:after:rounded-full data-[selected]:after:bg-accent">
             <Show when={t.icon}><Icon name={t.icon!} size={16} /></Show>{t.label}
             <Show when={t.count !== undefined}><span class="rounded-full bg-surface-2 px-1.5 text-xs text-fg">{t.count}</span></Show>
@@ -133,7 +140,11 @@ export const Tabs: Component<TabsProps> = (props) => (
       </For>
     </KTabs.List>
     <For each={props.items}>
-      {(t) => <KTabs.Content value={t.value} class="pt-4 focus-visible:outline-none">{props.panels[t.value]?.()}</KTabs.Content>}
+      {(t) => (
+        <KTabs.Content value={t.value} class="pt-4 focus-visible:outline-none">
+          <Suspense fallback={props.fallback?.(t.value) ?? null}>{props.panels[t.value]?.()}</Suspense>
+        </KTabs.Content>
+      )}
     </For>
   </KTabs>
 );

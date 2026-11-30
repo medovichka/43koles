@@ -27,26 +27,29 @@ export interface DataTableProps<T> {
 const hide = { sm: "hidden sm:table-cell", md: "hidden md:table-cell", lg: "hidden lg:table-cell" };
 const align = { left: "text-left", right: "text-right", center: "text-center" };
 
-/** Адаптивная таблица: горизонтальный скролл с фокусом с клавиатуры, семантика th scope=col. */
+/**
+ * Адаптивная таблица: горизонтальный скролл (контейнер фокусируется с клавиатуры — `tabindex="0"`),
+ * семантика `th scope=col`, заголовок столбцов прилипает к верху при длинной прокрутке.
+ */
 export function DataTable<T>(props: DataTableProps<T>) {
   return (
     <Show when={props.rows.length > 0} fallback={props.empty}>
-      <div role="region" aria-label={props.caption} tabindex="0" class={cn("scroll-thin overflow-x-auto rounded-xl border border-border", props.class)}>
-        <table class="w-full min-w-max text-sm">
+      <div role="region" aria-label={props.caption} tabindex="0" class={cn("scroll-thin table-scroll overflow-x-auto rounded-xl border border-border", props.class)}>
+        <table class="table-split w-full min-w-max text-sm">
           <caption class="visually-hidden">{props.caption}</caption>
-          <thead class="bg-surface-2 text-xs uppercase tracking-wide text-muted">
+          <thead class="text-xs uppercase tracking-wide text-muted">
             <tr>
               <For each={props.columns}>
                 {(c) => <th scope="col" class={cn("px-3 py-2.5 font-semibold", align[c.align ?? "left"], c.hideBelow && hide[c.hideBelow])}>{c.header}</th>}
               </For>
             </tr>
           </thead>
-          <tbody class="divide-y divide-border">
+          <tbody class="border-t border-border">
             <For each={props.rows}>
               {(row, i) => (
                 <tr class={cn("bg-surface hover:bg-surface-2/60", props.rowClass?.(row))}>
                   <For each={props.columns}>
-                    {(c) => <td class={cn(props.dense ? "px-3 py-1.5" : "px-3 py-2.5", align[c.align ?? "left"], c.hideBelow && hide[c.hideBelow], c.class)}>{c.cell(row, i())}</td>}
+                    {(c) => <td class={cn("border-b border-border", props.dense ? "px-3 py-1.5" : "px-3 py-2.5", align[c.align ?? "left"], c.hideBelow && hide[c.hideBelow], c.class)}>{c.cell(row, i())}</td>}
                   </For>
                 </tr>
               )}

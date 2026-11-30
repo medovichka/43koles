@@ -7,13 +7,18 @@ import { qk } from "../shared/api/keys";
 import type {
   Collaborator, OrganizerEventOut, OrganizerRegistrationItem, Page, RegistrationMode, RegistrationStatus, ResultsPreviewOut, ResultsCommitOut, RouteListItem,
 } from "../shared/api/types";
-import { DEFAULT_TZ, formatDateTime, formatKm, formatRaceTime, utcToZonedInput, zonedInputToUtcIso } from "../shared/lib/format";
+import { DEFAULT_TZ, formatDateTime, formatKm, formatRaceTime } from "../shared/lib/format";
+import { ApiError } from "../shared/api/client";
+import { announceFormErrors, focusById } from "../shared/lib/formFeedback";
+import { DateTimeField } from "../features/organizer/DateTimeField";
+import { BASIC_FIELD_ORDER, eventFormErrors, hasValue, isoToParts, parseRuDate, parseRuTime, serverErrors, toIso, type FormErrors } from "../features/organizer/event-form";
 import { useDictionaries } from "../features/events-board/api";
 import { STATUS_LABEL } from "../features/results/format";
 import { Button, ButtonLink } from "../shared/ui/button";
 import { Badge, Card, Chip, EmptyState, ErrorState, Skeleton } from "../shared/ui/display";
 import { FileDropzone } from "../shared/ui/dropzone";
-import { Checkbox, SelectField, TextArea, TextField } from "../shared/ui/fields";
+import { Checkbox, FieldShell, SelectField, TextArea, TextField, errorProps, inputClass } from "../shared/ui/fields";
+import { Icon } from "../shared/ui/icon";
 import { Dialog, Tabs } from "../shared/ui/overlays";
 import { DataTable, type Column } from "../shared/ui/table";
 import { toast } from "../shared/ui/toast";
@@ -41,11 +46,18 @@ export default function OrganizerEventPage() {
   const [descMd, setDescMd] = createSignal("");
   const [discId, setDiscId] = createSignal("road");
   const [fmtId, setFmtId] = createSignal("race");
-  const [startAt, setStartAt] = createSignal("");
-  const [endAt, setEndAt] = createSignal("");
+  // Даты хранятся парой «дата» + «время» (настенное время в зоне события) — их собирает DateTimeField
+  const [startDate, setStartDate] = createSignal("");
+  const [startTime, setStartTime] = createSignal("");
+  const [endDate, setEndDate] = createSignal("");
+  const [endTime, setEndTime] = createSignal("");
   const [regMode, setRegMode] = createSignal<RegistrationMode>("auto");
-  const [regOpens, setRegOpens] = createSignal("");
-  const [regDeadline, setRegDeadline] = createSignal("");
+  const [regOpensDate, setRegOpensDate] = createSignal("");
+  const [regOpensTime, setRegOpensTime] = createSignal("");
+  const [regDeadlineDate, setRegDeadlineDate] = createSignal("");
+  const [regDeadlineTime, setRegDeadlineTime] = createSignal("");
+  /** Ошибки по полям: клиентские (до отправки) и серверные — в одном месте */
+  const [errors, setErrors] = createSignal<FormErrors>({});
   const [waitlist, setWaitlist] = createSignal(false);
   const [lat, setLat] = createSignal("58.60");
   const [lon, setLon] = createSignal("49.66");
@@ -63,9 +75,15 @@ export default function OrganizerEventPage() {
     if (!e) return;
     setTitle(e.title); setSummary(e.summary ?? ""); setDescMd(e.description_md);
     setDiscId(e.discipline.code); setFmtId(e.format.code);
-    setStartAt(utcToZonedInput(e.start_at, e.timezone)); setEndAt(utcToZonedInput(e.end_at, e.timezone));
-    setRegMode(e.registration_mode); setRegOpens(utcToZonedInput(e.registration_opens_at, e.timezone));
-    setRegDeadline(utcToZonedInput(e.registration_deadline, e.timezone)); setWaitlist(e.waitlist_enabled);
+    const st = isoToParts(e.start_at, e.timezone);
+    const en = isoToParts(e.end_at, e.timezone);
+    const op = isoToParts(e.registration_opens_at, e.timezone);
+    const dl = isoToParts(e.registration_deadline, e.timezone);
+    setStartDate(st.date); setStartTime(st.time); setEndDate(en.date); setEndTime(en.time);
+    setRegMode(e.registration_mode); setWaitlist(e.waitlist_enabled);
+    setRegOpensDate(op.date); setRegOpensTime(op.time);
+    setRegDeadlineDate(dl.date); setRegDeadlineTime(dl.time);
+    setErrors({});
     if (e.start_point) { setLat(String(e.start_point.lat)); setLon(String(e.start_point.lon)); }
     setSpName(e.start_point_name ?? ""); setSpAddr(e.start_address ?? "");
     setExtUrl(e.external_url ?? ""); setFeeNote(e.fee_note ?? "");
@@ -74,33 +92,90 @@ export default function OrganizerEventPage() {
     })) : [{ title: "Основная дистанция", route_id: "", capacity: "", time_limit_minutes: "" }]);
   });
 
+  /** Зона события: у существующего — его собственная, у нового — зона региона по умолчанию. */
+  const eventTz = () => evQuery.data?.timezone ?? DEFAULT_TZ;
+  /** Дисциплину, формат и режим регистрации сервер принимает только в черновике или после отклонения. */
+  const isEditableDictionaries = () => isNew() || evQuery.data?.status === "draft" || evQuery.data?.status === "rejected";
+
+  /**
+   * Сводка ошибок в порядке документа: [поле (для фокуса), подпись поля, сообщение].
+   * Порядок задан BASIC_FIELD_ORDER — пользователь читает ошибки сверху вниз.
+   */
+  const FIELD_LABEL: Record<string, string> = {
+    title: "Название", summary: "Анонс", start_date: "Старт", end_date: "Финиш", reg_opens: "Открытие регистрации",
+    reg_deadline: "Дедлайн регистрации", start_point: "Точка старта", external_url: "Ссылка на регистрацию", description: "Описание",
+  };
+  const summaryErrors = () => {
+    const e = errors();
+    return BASIC_FIELD_ORDER.filter((f) => e[f]).map((f) => ({ field: f, label: FIELD_LABEL[f] ?? f, message: e[f]! }));
+  };
+
   const invalidateAll = () => {
     void qc.invalidateQueries({ queryKey: qk.organizer.all });
     if (params.id) void qc.invalidateQueries({ queryKey: qk.organizer.event(params.id) });
     void qc.invalidateQueries({ queryKey: qk.events.all });
   };
 
+  /** Итоговые значения формы для проверки и отправки. `checkPast` — только при отправке на модерацию. */
+  const draft = (checkPast = false) => ({
+    title: title(), summary: summary(), descriptionMd: descMd(), timezone: eventTz(), checkPast,
+    start: { date: startDate(), time: startTime() }, end: { date: endDate(), time: endTime() },
+    registrationMode: String(regMode()),
+    regOpens: { date: regOpensDate(), time: regOpensTime() }, regDeadline: { date: regDeadlineDate(), time: regDeadlineTime() },
+    lat: lat(), lon: lon(), externalUrl: extUrl(),
+  });
+  type Draft = ReturnType<typeof draft>;
+
+  /** Сообщения в порядке документа — по ним же идёт фокус и сводка. */
+  const orderedMessages = (found: FormErrors) => BASIC_FIELD_ORDER.flatMap((f) => (found[f] ? [found[f]!] : []));
+  const firstFieldId = (found: FormErrors) => {
+    const first = BASIC_FIELD_ORDER.find((f) => found[f]);
+    return first ? `event-field-${first}` : undefined;
+  };
+
+  /**
+   * Проверка перед сохранением. Ошибки приходят в одно состояние, фокус уводится на первое
+   * поле в порядке документа, ошибки озвучиваются одной речевой фразой — не тостом.
+   */
+  const validate = (d: Draft, opts: { focus?: boolean } = {}): boolean => {
+    const found = eventFormErrors(d);
+    setErrors(found);
+    if (!Object.keys(found).length) return true;
+    const messages = orderedMessages(found);
+    if (opts.focus) queueMicrotask(() => focusById(firstFieldId(found)));
+    announceFormErrors(messages);
+    return false;
+  };
+
+  /** Правка поля снимает его ошибку сразу — ошибка живёт до исправления, а не до следующего сохранения. */
+  const clearError = (key: string) => setErrors((e) => { const { [key]: _gone, ...rest } = e; return rest; });
+  const pickDate = (setter: (v: string) => void, key: string) => (iso: string) => { setter(iso); clearError(key); };
+  const pickTime = (setter: (v: string) => void, key: string) => (t: string) => { setter(t); clearError(key); };
+
   const saveBasic = async (ev: SubmitEvent) => {
     ev.preventDefault();
-    const sIso = zonedInputToUtcIso(startAt(), DEFAULT_TZ);
-    const eIso = zonedInputToUtcIso(endAt(), DEFAULT_TZ);
-    if (!sIso || !eIso) return toast.error("Укажите дату старта и окончания");
+    const d = draft();
+    if (!validate(d, { focus: true })) return;
+    const tz = d.timezone;
     setSavingBasic(true);
-    const latN = Number(lat()), lonN = Number(lon());
-    const startPoint = Number.isFinite(latN) && Number.isFinite(lonN) ? { lat: latN, lon: lonN } : null;
+    const startPoint = d.lat.trim() !== "" && d.lon.trim() !== ""
+      ? { lat: Number(d.lat), lon: Number(d.lon) }
+      : null;
     const payload: Record<string, unknown> = {
-      title: title(), summary: summary() || null, description_md: descMd(),
-      start_at: sIso, end_at: eIso, registration_opens_at: zonedInputToUtcIso(regOpens(), DEFAULT_TZ),
-      registration_deadline: zonedInputToUtcIso(regDeadline(), DEFAULT_TZ), waitlist_enabled: waitlist(),
-      start_point: startPoint, start_point_name: spName() || null, start_address: spAddr() || null,
-      external_url: extUrl() || null, fee_note: feeNote() || null,
+      title: d.title.trim(), summary: d.summary.trim() || null, description_md: d.descriptionMd,
+      start_at: toIso(d.start.date, d.start.time, tz), end_at: toIso(d.end.date, d.end.time, tz),
+      registration_opens_at: hasValue(d.regOpens) ? toIso(d.regOpens.date, d.regOpens.time, tz) : null,
+      registration_deadline: hasValue(d.regDeadline) ? toIso(d.regDeadline.date, d.regDeadline.time, tz) : null,
+      waitlist_enabled: waitlist(),
+      start_point: startPoint, start_point_name: spName().trim() || null, start_address: spAddr().trim() || null,
+      external_url: d.externalUrl.trim() || null, fee_note: feeNote().trim() || null,
     };
     if (isNew() || evQuery.data?.status === "draft" || evQuery.data?.status === "rejected") {
       payload.discipline_id = discId(); payload.format_id = fmtId(); payload.registration_mode = regMode();
     }
     try {
       if (isNew()) {
-        const created = await api.post<OrganizerEventOut>("/organizer/events", { ...payload, timezone: DEFAULT_TZ });
+        const created = await api.post<OrganizerEventOut>("/organizer/events", { ...payload, timezone: tz });
         toast.success("Черновик создан");
         invalidateAll();
         nav(`/organizer/events/${created.id}`, { replace: true });
@@ -109,8 +184,29 @@ export default function OrganizerEventPage() {
         toast.success("Изменения сохранены");
         invalidateAll();
       }
-    } catch (err) { toast.error(err instanceof Error ? err.message : "Ошибка сохранения"); }
-    finally { setSavingBasic(false); }
+    } catch (err) {
+      // Ошибки сервера — в те же поля, что и клиентские: «before_start» у end_at подсветит финиш
+      if (err instanceof ApiError && err.errors.length) {
+        const mapped = serverErrors(err.errors);
+        setErrors((e) => ({ ...e, ...mapped }));
+        queueMicrotask(() => focusById(firstFieldId(mapped)));
+        announceFormErrors(orderedMessages(mapped));
+        toast.error(err.message);
+      } else {
+        toast.error(err instanceof Error ? err.message : "Ошибка сохранения");
+      }
+    } finally { setSavingBasic(false); }
+  };
+
+  /** Шаг дистанций: ошибка одного поля не должна стопорить сохранение всего списка молча. */
+  const distErrors = () => {
+    const e: FormErrors = {};
+    dists().forEach((d, i) => {
+      if (!d.title.trim()) e[`d_${i}_title`] = "Укажите название дистанции";
+      if (d.capacity.trim() && (!/^\d+$/.test(d.capacity.trim()) || Number(d.capacity) < 1)) e[`d_${i}_capacity`] = "Целое число от 1";
+      if (d.time_limit_minutes.trim() && (!/^\d+$/.test(d.time_limit_minutes.trim()) || Number(d.time_limit_minutes) < 1)) e[`d_${i}_limit`] = "Минуты, целое число от 1";
+    });
+    return e;
   };
 
   const routesQ = createQuery(() => ({
@@ -120,6 +216,14 @@ export default function OrganizerEventPage() {
 
   const saveDists = async () => {
     if (!params.id) return;
+    const found = distErrors();
+    setErrors((e) => ({ ...e, ...found }));
+    if (Object.keys(found).length) {
+      const firstId = Object.keys(found)[0]!.replace(/_/g, "-");
+      queueMicrotask(() => focusById(`event-dist-${firstId}`));
+      announceFormErrors(Object.values(found));
+      return;
+    }
     setSavingDists(true);
     try {
       const body = dists().map((d) => ({
@@ -152,6 +256,14 @@ export default function OrganizerEventPage() {
   const [submitBusy, setSubmitBusy] = createSignal(false);
   const submitForReview = async () => {
     if (!params.id) return;
+    // Шаг «Основное» проверяем до запроса: сервер вернёт `start_at`/`start_point`, но тостом без перехода
+    // к полю — пользователь не поймёт, что исправить. Черновик может готовиться задним числом, поэтому
+    // проверку «старт в прошлом» включаем именно здесь.
+    if (!validate(draft(true), { focus: true })) {
+      if (tab() !== "basic") setSp({ tab: "basic" }, { replace: true });
+      toast.error("Событие не готово: исправьте отмеченные поля");
+      return;
+    }
     setSubmitBusy(true);
     try { await api.post(`/organizer/events/${params.id}/submit`); toast.success("Отправлено на модерацию"); invalidateAll(); }
     catch (err) { toast.error(err instanceof Error ? err.message : "Не готово к отправке"); }
@@ -302,38 +414,90 @@ export default function OrganizerEventPage() {
             { value: "results", label: "Результаты", icon: "trophy", hidden: isNew() },
             { value: "team", label: "Объявления и команда", icon: "bell", hidden: isNew() },
           ]}
+          fallback={() => <Skeleton lines={6} />}
           panels={{
             basic: () => (
               <div class="grid gap-5 lg:grid-cols-[1fr_320px]">
                 <Card>
-                  <form class="flex flex-col gap-4" onSubmit={saveBasic} novalidate>
-                    <TextField label="Название" required value={title()} onInput={setTitle} />
-                    <TextField label="Краткий анонс" value={summary()} onInput={setSummary} maxLength={500} />
+                  <form class="flex flex-col gap-5" onSubmit={saveBasic} novalidate aria-describedby={summaryErrors().length ? "event-form-errors" : undefined}>
+                    {/* Сводка ошибок: по ссылке — сразу к несложному полю, а не к первому по алфавиту */}
+                    <Show when={summaryErrors().length}>
+                      <div id="event-form-errors" class="rounded-xl border border-danger/50 bg-danger/10 p-3 text-sm">
+                        <p class="flex items-center gap-2 font-semibold text-danger"><Icon name="alert" size={18} />Проверьте поля формы</p>
+                        <ul class="mt-1.5 flex list-disc flex-col gap-1 pl-5 text-fg">
+                          <For each={summaryErrors()}>
+                            {(e) => <li><button type="button" class="text-left underline decoration-danger/60 underline-offset-2 hover:decoration-danger" onClick={() => focusById(`event-field-${e.field}`)}>{e.label}: {e.message}</button></li>}
+                          </For>
+                        </ul>
+                      </div>
+                    </Show>
+
+                    <FieldShell label="Название" required error={errors().title} hint="Для календаря и заголовка страницы события">
+                      {(a) => <input id={a.id} class={inputClass} value={title()} maxLength={200} placeholder="Напр. Кубок Вятки — шоссейная гонка" {...errorProps(errors().title, a.errorId, a.hintId)} onInput={(e) => { setTitle(e.currentTarget.value); clearError("title"); }} />}
+                    </FieldShell>
+
+                    <FieldShell label="Краткий анонс" error={errors().summary} hint="Одно-два предложения — показываются в ленте событий">
+                      {(a) => <input id={a.id} class={inputClass} value={summary()} maxLength={500} {...errorProps(errors().summary, a.errorId, a.hintId)} onInput={(e) => { setSummary(e.currentTarget.value); clearError("summary"); }} />}
+                    </FieldShell>
+
                     <div class="grid gap-4 sm:grid-cols-3">
-                      <SelectField label="Дисциплина" value={discId()} onChange={setDiscId} options={(dict.data?.disciplines ?? []).map((d) => ({ value: d.code, label: d.title }))} />
-                      <SelectField label="Формат" value={fmtId()} onChange={setFmtId} options={(dict.data?.event_formats ?? []).map((f) => ({ value: f.code, label: f.title }))} />
-                      <SelectField label="Регистрация" value={regMode()} onChange={(v) => setRegMode(v as RegistrationMode)}
-                        options={[{ value: "auto", label: "Авто (auto)" }, { value: "manual", label: "По заявкам (manual)" }, { value: "external", label: "Внешняя (external)" }, { value: "open", label: "Свободный сбор (open)" }]} />
+                      <SelectField label="Дисциплина" value={discId()} onChange={setDiscId} options={(dict.data?.disciplines ?? []).map((d) => ({ value: d.code, label: d.title }))} disabled={!isEditableDictionaries()} hint={isEditableDictionaries() ? undefined : "Фиксируется после отправки на модерацию"} />
+                      <SelectField label="Формат" value={fmtId()} onChange={setFmtId} options={(dict.data?.event_formats ?? []).map((f) => ({ value: f.code, label: f.title }))} disabled={!isEditableDictionaries()} />
+                      <SelectField label="Регистрация" value={regMode()} onChange={(v) => setRegMode(v as RegistrationMode)} disabled={!isEditableDictionaries()} hint={regMode() === "external" ? "Нужна ссылка на площадку" : undefined}
+                        options={[{ value: "auto", label: "Мгновенное подтверждение" }, { value: "manual", label: "По заявкам организатора" }, { value: "external", label: "На внешней площадке" }, { value: "open", label: "Свободный сбор" }]} />
                     </div>
-                    <div class="grid gap-4 sm:grid-cols-2">
-                      <TextField label="Старт (МСК)" type="datetime-local" required value={startAt()} onInput={setStartAt} />
-                      <TextField label="Финиш (МСК)" type="datetime-local" required value={endAt()} onInput={setEndAt} />
-                      <TextField label="Открытие регистрации" type="datetime-local" value={regOpens()} onInput={setRegOpens} />
-                      <TextField label="Дедлайн регистрации" type="datetime-local" value={regDeadline()} onInput={setRegDeadline} />
+
+                    <div class="grid gap-5 sm:grid-cols-2">
+                      <div id="event-field-start_date">
+                        <DateTimeField label="Старт" required timezone={eventTz()} date={startDate()} time={startTime()}
+                          onDate={pickDate(setStartDate, "start_date")} onTime={pickTime(setStartTime, "start_time")}
+                          dateError={errors().start_date} timeError={errors().start_time} hint={`Время по часовому поясу события (${eventTz() === DEFAULT_TZ ? "Киров / МСК" : eventTz()})`} />
+                      </div>
+                      <div id="event-field-end_date">
+                        <DateTimeField label="Финиш" required timezone={eventTz()} date={endDate()} time={endTime()}
+                          onDate={pickDate(setEndDate, "end_date")} onTime={pickTime(setEndTime, "end_time")}
+                          dateError={errors().end_date} timeError={errors().end_time} />
+                      </div>
+                      <div id="event-field-reg_opens">
+                        <DateTimeField label="Открытие регистрации" timezone={eventTz()} date={regOpensDate()} time={regOpensTime()}
+                          onDate={pickDate(setRegOpensDate, "reg_opens")} onTime={pickTime(setRegOpensTime, "reg_opens_time")}
+                          dateError={errors().reg_opens} timeError={errors().reg_opens_time} hint="Необязательно. Пусто — регистрация открыта сразу после публикации" />
+                      </div>
+                      <div id="event-field-reg_deadline">
+                        <DateTimeField label="Дедлайн регистрации" timezone={eventTz()} date={regDeadlineDate()} time={regDeadlineTime()}
+                          onDate={pickDate(setRegDeadlineDate, "reg_deadline")} onTime={pickTime(setRegDeadlineTime, "reg_deadline_time")}
+                          dateError={errors().reg_deadline} timeError={errors().reg_deadline_time} hint="Необязательно. Должен быть раньше старта" />
+                      </div>
                     </div>
+
                     <div class="grid gap-4 sm:grid-cols-2">
-                      <TextField label="Широта старта (lat)" value={lat()} onInput={setLat} />
-                      <TextField label="Долгота старта (lon)" value={lon()} onInput={setLon} />
-                      <TextField label="Точка старта" value={spName()} onInput={setSpName} placeholder="Напр. Театральная площадь" />
-                      <TextField label="Адрес старта" value={spAddr()} onInput={setSpAddr} />
+                      <fieldset id="event-field-start_point" class="flex flex-col gap-2">
+                        <legend class="mb-1 text-sm font-medium text-fg">Точка старта на карте</legend>
+                        <div class="grid grid-cols-2 gap-3">
+                          <TextField label="Широта" type="number" step="any" inputmode="decimal" value={lat()} onInput={setLat} error={errors().start_point} />
+                          <TextField label="Долгота" type="number" step="any" inputmode="decimal" value={lon()} onInput={setLon} />
+                        </div>
+                        <p class="text-xs text-muted">Нужна для погоды и карты. Без неё событие нельзя отправить на модерацию.</p>
+                      </fieldset>
+                      <div class="flex flex-col gap-4">
+                        <TextField label="Название точки старта" value={spName()} onInput={setSpName} placeholder="Напр. Театральная площадь" />
+                        <TextField label="Адрес старта" value={spAddr()} onInput={setSpAddr} autocomplete="street-address" placeholder="Напр. Киров, Театральная площадь, 1" />
+                      </div>
                     </div>
+
                     <div class="grid gap-4 sm:grid-cols-2">
-                      <TextField label="Ссылка на внешнюю регистрацию" value={extUrl()} onInput={setExtUrl} />
-                      <TextField label="Взнос / примечание" value={feeNote()} onInput={setFeeNote} />
+                      <TextField label="Ссылка на регистрацию на внешней площадке" type="url" inputmode="url" value={extUrl()} onInput={(v) => { setExtUrl(v); clearError("external_url"); }} error={errors().external_url} placeholder="https://" hint="Только для режима «На внешней площадке»" />
+                      <TextField label="Взнос / примечание" value={feeNote()} onInput={setFeeNote} placeholder="Напр. 500 ₽ с участника" />
                     </div>
                     <Checkbox checked={waitlist()} onChange={setWaitlist} label="Включить лист ожидания при заполнении лимита" />
-                    <TextArea label="Регламент и описание (Markdown)" rows={8} value={descMd()} onInput={setDescMd} />
-                    <Button type="submit" loading={savingBasic()} class="self-start">{isNew() ? "Создать черновик" : "Сохранить"}</Button>
+                    <div id="event-field-description">
+                      <TextArea label="Регламент и описание" rows={10} value={descMd()} onInput={(v) => { setDescMd(v); clearError("description"); }} error={errors().description}
+                        hint="Markdown: заголовки, списки, ссылки. Сервер очищает разметку перед публикацией" />
+                    </div>
+                    <div class="flex flex-wrap items-center gap-3">
+                      <Button type="submit" size="lg" loading={savingBasic()} class="self-start">{isNew() ? "Создать черновик" : "Сохранить изменения"}</Button>
+                      <Show when={!isNew() && (evQuery.data?.status === "draft" || evQuery.data?.status === "rejected")}><p class="text-sm text-muted">После сохранения событие можно отправить на модерацию.</p></Show>
+                    </div>
                   </form>
                 </Card>
                 <Show when={!isNew() && evQuery.data}>

@@ -5,6 +5,7 @@ import { ApiError } from "../../shared/api/client";
 import { api, isAuthed, user } from "../../shared/api/session";
 import type { EventDetail } from "../../shared/api/types";
 import { formatDateTime, formatKm, formatMeters } from "../../shared/lib/format";
+import { focusFirstInvalid } from "../../shared/lib/forms";
 import { Button, ButtonLink } from "../../shared/ui/button";
 import { Alert, Badge, Card } from "../../shared/ui/display";
 import { Checkbox, TextArea } from "../../shared/ui/fields";
@@ -13,7 +14,7 @@ import { ConfirmDialog } from "../../shared/ui/overlays";
 import { cn } from "../../shared/ui/cn";
 import { toast } from "../../shared/ui/toast";
 import { useCancelRegistration, useRegister } from "../event-page/api";
-import { MY_STATUS_TEXT, distanceAvailability, registrationErrorMessage, registrationUiState, submitLabel } from "./state";
+import { MY_STATUS_TEXT, deadlineNote, distanceAvailability, registrationErrorMessage, registrationUiState, submitLabel } from "./state";
 
 export const RegistrationCard: Component<{ event: EventDetail }> = (props) => {
   const e = () => props.event;
@@ -28,6 +29,7 @@ export const RegistrationCard: Component<{ event: EventDetail }> = (props) => {
   const [waiverError, setWaiverError] = createSignal<string | undefined>();
   const [confirmCancel, setConfirmCancel] = createSignal(false);
   const [resending, setResending] = createSignal(false);
+  const [waiverRef, setWaiverRef] = createSignal<HTMLInputElement>();
   createEffect(on(() => e().id, () => { setDistanceId(firstSelectable()); setWaiver(false); setNote(""); setError(null); }, { defer: true }));
 
   const my = () => e().my_registration;
@@ -38,12 +40,22 @@ export const RegistrationCard: Component<{ event: EventDetail }> = (props) => {
   const avail = () => (selected() ? distanceAvailability(selected()!, e().waitlist_enabled) : undefined);
   const myDistance = () => e().distances.find((d) => d.id === my()?.distance_id);
   const loginHref = () => `/auth/login?next=${encodeURIComponent(loc.pathname + loc.search)}`;
+  /** Дедлайн показываем рядом с кнопкой: в карточке «О событии» его никто не читает перед регистрацией. */
+  const deadline = () => (state() === "form" ? deadlineNote(e().registration_deadline, new Date()) : null);
 
   const submit = (ev: SubmitEvent) => {
     ev.preventDefault();
     setError(null);
-    if (!waiver()) return setWaiverError("Необходимо принять регламент и дисклеймер");
-    if (!distanceId()) return setError("Выберите дистанцию");
+    if (!waiver()) {
+      setWaiverError("Необходимо принять регламент и дисклеймер");
+      waiverRef()?.focus();                       // фокус на ошибку, а не оставляем его на скрытой кнопке
+      return;
+    }
+    if (!distanceId()) {
+      setError("Выберите дистанцию");
+      queueMicrotask(() => focusFirstInvalid());  // первое невалидное поле формы
+      return;
+    }
     reg.mutate({ eventId: e().id, distanceId: distanceId(), note: note(), waiver: true }, {
       onError: (err) => setError(err instanceof ApiError ? registrationErrorMessage(err.code, err.message) : "Не удалось отправить заявку"),
     });
@@ -126,9 +138,20 @@ export const RegistrationCard: Component<{ event: EventDetail }> = (props) => {
               </div>
             </fieldset>
             <TextArea label="Комментарий организатору" hint="Необязательно: клуб, пожелания по стартовой волне" rows={2} maxLength={500} value={note()} onInput={setNote} />
-            <Checkbox checked={waiver()} onChange={(v) => { setWaiver(v); setWaiverError(undefined); }} error={waiverError()}
+            <Checkbox checked={waiver()} onChange={(v) => { setWaiver(v); setWaiverError(undefined); }} error={waiverError()} ref={setWaiverRef}
               label="Я ознакомился с регламентом, принимаю риски участия в велосипедном мероприятии и подтверждаю, что мой уровень подготовки и состояние здоровья позволяют участвовать." />
             <Show when={error()}><Alert tone="danger">{error()}</Alert></Show>
+            <Show when={deadline()}>
+              {(d) => (
+                <p class={cn("flex items-start gap-2 text-sm", d().urgency === "calm" ? "text-muted" : "font-medium text-warning")}>
+                  <Icon name={d().urgency === "calm" ? "clock" : "alert"} size={16} class="mt-0.5" />
+                  <span>
+                    Приём заявок до {formatDateTime(e().registration_deadline!, e().timezone)}
+                    <span class="block text-xs font-normal">{d().remaining === "приём заявок завершён" ? "Срок приёма заявок истёк — обновите страницу." : `· ${d().remaining}`}</span>
+                  </span>
+                </p>
+              )}
+            </Show>
             <Button type="submit" size="lg" fullWidth loading={reg.isPending} disabled={!avail()?.selectable} icon={avail()?.state === "full_waitlist" ? "clock" : "check"}>{submitLabel(e().registration_mode, avail())}</Button>
             <Show when={e().registration_mode === "manual"}><p class="flex items-start gap-2 text-xs text-muted"><Icon name="info" size={14} class="mt-0.5" />Заявки подтверждает организатор — вы получите уведомление о решении.</p></Show>
           </form>

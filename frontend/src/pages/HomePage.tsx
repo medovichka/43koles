@@ -38,32 +38,39 @@ export default function HomePage() {
   const mapQuery = useMapQuery(bbox, filters);
   const layers = createMemo(() => mapOutToLayers(mapQuery.data));
 
-  const onSelect = (id: string) => {
+  /** Список отрисован всегда (в т.ч. скрыто в режиме карты) — карточку можно найти по id и прокрутить к ней. */
+  const revealCard = (id: string) => {
     setHighlight(id);
-    if (view() === "map") setView("list");
+    if (view() === "map" && !desktop()) setView("list");
     queueMicrotask(() => document.getElementById(`event-${id}`)?.scrollIntoView({ behavior: prefersReducedMotion() ? "auto" : "smooth", block: "center" }));
+  };
+  /** Миниатюра карты в карточке подсвечивает точку на карте, не уводя со страницы; на мобильном переключает на карту. */
+  const showOnMap = (id: string) => {
+    setHighlight(id);
+    if (!desktop()) setView("map");
   };
 
   return (
-    <div class="mx-auto w-full max-w-[1600px] px-4 py-5 lg:grid lg:grid-cols-[minmax(440px,5fr)_7fr] lg:gap-6">
-      <div class="flex min-w-0 flex-col gap-4">
+    <div class="mx-auto w-full max-w-[1600px] px-4 py-4 lg:grid lg:grid-cols-[minmax(440px,5fr)_7fr] lg:gap-6 lg:py-5">
+      <div class="flex min-w-0 flex-col gap-3">
         <header class="flex flex-col gap-1">
           <h1>Велособытия Кировской области</h1>
           <p class="text-sm text-muted">Шоссе, МТБ и гравий: гонки, марафоны, бреветы и любительские заезды. Маршруты, погода и регистрация — в одном месте.</p>
         </header>
-        <FiltersPanel filters={filters()} onChange={setFilters} />
-        <div class="lg:hidden">
-          <Segmented label="Режим просмотра" value={view()} onChange={setView}
+        {/* Попутный контекст для переключателя «Список / Карта» на мобильном */}
+        <div class="md:hidden">
+          <Segmented label="Режим просмотра" value={view()} onChange={setView} class="w-full"
             options={[{ value: "list", label: "Список", icon: <Icon name="list" size={16} /> }, { value: "map", label: "Карта", icon: <Icon name="map" size={16} /> }]} />
         </div>
         <div class={cn(view() === "map" && "hidden lg:block")}>
-          <EventTimeline filters={filters()} highlightId={highlight()} onHover={setHighlight} onReset={() => setFilters(defaultFilters())} />
+          <EventTimeline filters={filters()} highlightId={highlight()} onHover={setHighlight} onReveal={revealCard} onShowOnMap={showOnMap}
+            onReset={() => setFilters(defaultFilters())} />
         </div>
       </div>
 
-      <aside aria-label="Карта" class={cn("min-w-0 lg:sticky lg:top-20 lg:block lg:h-[calc(100dvh-6rem)]", view() === "map" ? "block h-[calc(100dvh-16rem)]" : "hidden")}>
+      <aside aria-label="Карта" class={cn("min-w-0 lg:sticky lg:top-[calc(var(--header-h)+0.75rem)] lg:block lg:h-[calc(100dvh-var(--header-h)-1.5rem)]", view() === "map" ? "block h-[calc(100dvh-var(--header-h)-11rem)]" : "hidden")}>
         <Show when={mapWanted()}>
-          <MapView class="h-full" points={layers().points} routes={layers().routes} highlightId={highlight()} onSelect={onSelect} onHover={setHighlight}
+          <MapView class="h-full" points={layers().points} routes={layers().routes} highlightId={highlight()} onSelect={revealCard} onHover={setHighlight}
             onViewport={(b) => setBbox(b)} fitOnFirstPoints={false} />
         </Show>
         <Show when={mapQuery.data?.truncated}>

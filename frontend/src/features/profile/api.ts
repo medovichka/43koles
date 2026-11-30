@@ -1,4 +1,4 @@
-import { createInfiniteQuery, createMutation, createQuery, useQueryClient } from "@tanstack/solid-query";
+import { createInfiniteQuery, createMutation, createQuery, keepPreviousData, useQueryClient } from "@tanstack/solid-query";
 import type { Accessor } from "solid-js";
 import { api, updateUser } from "../../shared/api/session";
 import { qk } from "../../shared/api/keys";
@@ -6,7 +6,7 @@ import type { EventCard, InAppNotification, MyRegistrationItem, Page, Registrati
 import { toast } from "../../shared/ui/toast";
 
 export const useStatsQuery = (year: Accessor<number | null>) => createQuery(() => ({
-  queryKey: qk.me.stats(year()), staleTime: 10 * 60_000,
+  queryKey: qk.me.stats(year()), staleTime: 10 * 60_000, placeholderData: keepPreviousData,   // смена года не обнуляет графики
   queryFn: ({ signal }) => api.get<StatsOut>("/users/me/stats", { query: { year: year() ?? undefined }, signal }),
 }));
 
@@ -15,6 +15,7 @@ export function useMyRegistrations(status: Accessor<RegistrationStatus | null>) 
     queryKey: qk.me.registrations(status()),
     queryFn: ({ pageParam, signal }) => api.get<Page<MyRegistrationItem>>("/users/me/registrations", { query: { status: status() ?? undefined, cursor: pageParam, limit: 20 }, signal }),
     initialPageParam: undefined as string | undefined,
+    placeholderData: keepPreviousData,
     getNextPageParam: (last: Page<MyRegistrationItem>) => last.next_cursor ?? undefined,
   }));
 }
@@ -34,7 +35,7 @@ export const useMyResults = () => createQuery(() => ({
 }));
 
 export const useInbox = () => createQuery(() => ({
-  queryKey: qk.me.notifications, staleTime: 30_000,
+  queryKey: qk.me.notifications, staleTime: 2 * 60_000,
   queryFn: ({ signal }) => api.get<Page<InAppNotification>>("/users/me/notifications", { query: { limit: 30 }, signal }),
 }));
 

@@ -1,4 +1,5 @@
 /** Какое состояние блока регистрации показывать на странице события. Чистые функции — покрыты тестами. */
+import { pluralRu } from "../../shared/lib/format.ts";
 import type { DistanceOut, Phase, RegistrationMode, RegistrationStatus } from "../../shared/api/types.ts";
 
 export type RegistrationUiState = "my" | "cancelled" | "finished" | "in_progress" | "external" | "soon" | "closed" | "guest" | "unverified" | "form";
@@ -37,6 +38,34 @@ export function distanceAvailability(d: Pick<DistanceOut, "capacity" | "free_slo
 export function submitLabel(mode: RegistrationMode, availability: Availability | undefined): string {
   if (availability?.state === "full_waitlist") return "Встать в лист ожидания";
   return mode === "manual" ? "Отправить заявку" : "Записаться";
+}
+
+export type Urgency = "calm" | "soon" | "urgent";
+
+export interface DeadlineNote {
+  /** «осталось 2 дня» / «остался последний день» / «приём заявок завершён» */
+  remaining: string;
+  /** Дедлайн близко: подсветить предупреждением (иконка + текст, не только цвет) */
+  urgency: Urgency;
+}
+
+const MINUTE_MS = 60_000;
+const DAY_MS = 86_400_000;
+
+/** Запас времени до дедлайна регистрации — чистая функция (тесты с фиксированным `now`). */
+export function deadlineNote(deadlineIso: string | null | undefined, now: Date): DeadlineNote | null {
+  if (!deadlineIso) return null;
+  const left = new Date(deadlineIso).getTime() - now.getTime();
+  if (Number.isNaN(left)) return null;
+  if (left <= 0) return { remaining: "приём заявок завершён", urgency: "urgent" };
+  const urgency: Urgency = left < DAY_MS ? "urgent" : left < 2 * DAY_MS ? "soon" : "calm";
+  const minutes = Math.floor(left / MINUTE_MS);
+  if (minutes < 60) return { remaining: `осталось ${minutes} ${pluralRu(minutes, ["минута", "минуты", "минут"])}`, urgency };
+  const hours = Math.floor(left / (60 * MINUTE_MS));
+  if (hours < 24) return { remaining: `осталось ${hours} ${pluralRu(hours, ["час", "часа", "часов"])}`, urgency };
+  if (left < 1.5 * DAY_MS) return { remaining: "остался последний день", urgency };   // 24–36 ч — это «сегодня-завтра»
+  const days = Math.floor(left / DAY_MS);
+  return { remaining: `осталось ${days} ${pluralRu(days, ["день", "дня", "дней"])}`, urgency };
 }
 
 export const MY_STATUS_TEXT: Record<"pending" | "confirmed" | "waitlist", { title: string; hint: string }> = {

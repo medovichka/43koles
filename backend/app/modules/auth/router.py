@@ -83,6 +83,20 @@ async def refresh(request: Request, svc: Svc, settings: SettingsDep,
     return resp
 
 
+@router.post("/token", response_model=SessionOut, summary="Продление access-токена без ротации refresh (восстановление после F5)")
+async def extend_token(request: Request, svc: Svc) -> SessionOut:
+    """
+    Восстановление сессии при загрузке страницы: клиент присылает прежний access-токен, получает новый
+    на полный срок. Refresh-токен не тратится, поэтому повторная загрузка (две вкладки, два параллельных
+    запроса на холодном старте) не выглядит кражей и не отзывает сессию. Нужен только Bearer-заголовок:
+    CSRF здесь не требуется — эндпоинт не читает cookie и ничего не меняет, кроме выдачи токена.
+    """
+    auth = request.headers.get("authorization", "")
+    if not auth.lower().startswith("bearer "):
+        raise AppError("unauthorized", "Требуется авторизация")
+    return await svc.extend_access(auth[7:].strip())
+
+
 @router.post("/logout", status_code=204, dependencies=[Depends(csrf_protected)], summary="Выход (текущая или все сессии)")
 async def logout(user: CurrentUser, svc: Svc, settings: SettingsDep, body: LogoutIn | None = None,
                  refresh_cookie: Annotated[str | None, Cookie(alias=REFRESH_COOKIE)] = None) -> Response:

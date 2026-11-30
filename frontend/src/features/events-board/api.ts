@@ -1,4 +1,4 @@
-import { createInfiniteQuery, createMutation, createQuery, useQueryClient, type InfiniteData, type QueryClient } from "@tanstack/solid-query";
+import { createInfiniteQuery, createMutation, createQuery, keepPreviousData, useQueryClient, type InfiniteData, type QueryClient } from "@tanstack/solid-query";
 import type { Accessor } from "solid-js";
 import { api } from "../../shared/api/session";
 import { qk } from "../../shared/api/keys";
@@ -12,13 +12,19 @@ export function useDictionaries() {
   return createQuery(() => ({ queryKey: qk.dictionaries, queryFn: ({ signal }) => api.get<Dictionaries>("/dictionaries", { auth: false, signal }), staleTime: 60 * 60_000 }));
 }
 
-/** Бесконечная лента событий; ключ зависит от всего набора фильтров. */
+/**
+ * Бесконечная лента событий; ключ зависит от всего набора фильтров.
+ * При смене фильтра прошлая выборка остаётся на экране, пока грузится новая: список не «схлопывается»
+ * до пустоты и не мигает скелетонами на каждого нажатия чипа.
+ */
 export function useBoardQuery(filters: Accessor<BoardFilters>) {
   return createInfiniteQuery(() => ({
     queryKey: qk.events.board(filters()),
     queryFn: ({ pageParam, signal }) => api.get<Page<EventCard>>("/events", { query: { ...toApiQuery(filters()), cursor: pageParam, limit: PAGE_SIZE }, signal }),
     initialPageParam: undefined as string | undefined,
     getNextPageParam: (last: Page<EventCard>) => last.next_cursor ?? undefined,
+    staleTime: 2 * 60_000,
+    placeholderData: keepPreviousData,
   }));
 }
 

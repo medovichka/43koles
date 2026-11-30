@@ -52,3 +52,19 @@ export function applyApiError<T extends Record<string, unknown>>(form: FormState
 
 export const required = (msg: string) => v.pipe(v.string(msg), v.trim(), v.nonEmpty(msg));
 export const emailRule = v.pipe(v.string("Введите e-mail"), v.trim(), v.nonEmpty("Введите e-mail"), v.email("Некорректный e-mail"), v.maxLength(254, "Слишком длинный e-mail"));
+
+const FOCUSABLE = "input, textarea, select, [contenteditable='true']";
+
+/**
+ * После неудачной отправки переводит фокус на первое невалидное поле формы — пользователь сразу видит, что исправить.
+ * Для проверки берём `:invalid` (а не `:user-invalid`): нас интересует именно отказ формы при submit, включая
+ * программные ошибки, выставленные через `setCustomValidity` (shared/ui/fields.tsx).
+ * `scroll-margin-top: var(--header-h)` в базовых стилях удерживает поле из-под липкой шапки.
+ */
+export function focusFirstInvalid(root: ParentNode = document): boolean {
+  const field = root.querySelector<HTMLElement>(FOCUSABLE + ":invalid");
+  if (!field) return false;
+  field.focus({ preventScroll: true });
+  field.scrollIntoView({ block: "center", behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
+  return true;
+}

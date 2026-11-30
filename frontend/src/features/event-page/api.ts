@@ -1,4 +1,4 @@
-import { createInfiniteQuery, createMutation, createQuery, useQueryClient } from "@tanstack/solid-query";
+import { createInfiniteQuery, createMutation, createQuery, keepPreviousData, useQueryClient } from "@tanstack/solid-query";
 import type { Accessor } from "solid-js";
 import { ApiError } from "../../shared/api/client";
 import { api } from "../../shared/api/session";
@@ -46,17 +46,18 @@ export const useProtocolQuery = (id: Accessor<string | undefined>, enabled: Acce
   queryFn: ({ signal }) => api.get<ProtocolFile[]>(`/events/${id()}/protocol`, { signal }),
 }));
 
-// маршруты неизменяемы (ревизии) → кэшируем «навсегда»
+// Маршруты неизменяемы (ревизии) → кэшируем «навсегда». При переключении дистанции старые данные
+// остаются на экране (keepPreviousData), пока грузятся новые: карта и профиль не мигают пустотой.
 export const useRouteQuery = (id: Accessor<string | null | undefined>) => createQuery(() => ({
-  queryKey: qk.routes.detail(id() ?? ""), enabled: !!id(), staleTime: Infinity,
+  queryKey: qk.routes.detail(id() ?? ""), enabled: !!id(), staleTime: Infinity, placeholderData: keepPreviousData,
   queryFn: ({ signal }) => api.get<RouteOut>(`/routes/${id()}`, { signal }),
 }));
 export const useRouteGeoQuery = (id: Accessor<string | null | undefined>) => createQuery(() => ({
-  queryKey: qk.routes.geojson(id() ?? "", "full"), enabled: !!id(), staleTime: Infinity,
+  queryKey: qk.routes.geojson(id() ?? "", "full"), enabled: !!id(), staleTime: Infinity, placeholderData: keepPreviousData,
   queryFn: ({ signal }) => api.get<GeoJsonRoute>(`/routes/${id()}/geojson`, { query: { detail: "full" }, signal }),
 }));
 export const useElevationQuery = (id: Accessor<string | null | undefined>) => createQuery(() => ({
-  queryKey: qk.routes.elevation(id() ?? ""), enabled: !!id(), staleTime: Infinity,
+  queryKey: qk.routes.elevation(id() ?? ""), enabled: !!id(), staleTime: Infinity, placeholderData: keepPreviousData,
   queryFn: ({ signal }) => api.get<ElevationOut>(`/routes/${id()}/elevation`, { signal }),
 }));
 

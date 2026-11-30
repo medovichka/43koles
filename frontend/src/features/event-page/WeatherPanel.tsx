@@ -55,7 +55,7 @@ export function WeatherPanel(props: { eventId: string; timezone: string }) {
               <div class="flex flex-wrap items-center gap-2 text-xs text-muted">
                 <Show when={d.source === "snapshot"}><Badge icon="clock">Погода на момент проведения</Badge></Show>
                 <Show when={d.stale}><Badge tone="warning" icon="alert">Данные могли устареть</Badge></Show>
-                <a href={d.attribution.url} target="_blank" rel="noopener noreferrer">{d.attribution.text}</a>
+                <a href={d.attribution.url} target="_blank" rel="noopener noreferrer" class="underline">{d.attribution.text}</a>
               </div>
             </>);
           })()}

@@ -5,7 +5,7 @@ import { PasswordStrength } from "../../features/auth/PasswordStrength";
 import { usePageTitle } from "../../app/title";
 import { api, applySession } from "../../shared/api/session";
 import type { SessionOut } from "../../shared/api/types";
-import { applyApiError, createFormState, emailRule, required, validate } from "../../shared/lib/forms";
+import { applyApiError, createFormState, emailRule, focusFirstInvalid, required, validate } from "../../shared/lib/forms";
 import { isPasswordAcceptable, checkPassword } from "../../shared/lib/password";
 import { Button } from "../../shared/ui/button";
 import { Checkbox, SelectField, TextField } from "../../shared/ui/fields";
@@ -37,7 +37,11 @@ export default function RegisterPage() {
     const errors = r.ok ? {} : { ...r.errors };
     const ctx = { email: form.values.email, names: [form.values.last_name, form.values.first_name] };
     if (!errors.password && !isPasswordAcceptable(form.values.password, ctx)) errors.password = checkPassword(form.values.password, ctx).problems[0] ?? "Слишком слабый пароль";
-    if (!r.ok || Object.keys(errors).length) return form.setErrors(errors);
+    if (!r.ok || Object.keys(errors).length) {
+      form.setErrors(errors);
+      queueMicrotask(() => focusFirstInvalid());   // фокус на первое поле с ошибкой, а не в конец формы
+      return;
+    }
     const d = r.value;
     form.setSubmitting(true);
     try {
@@ -72,12 +76,12 @@ export default function RegisterPage() {
         </div>
         <div class="grid gap-4 sm:grid-cols-3">
           <TextField label="Город" autocomplete="address-level2" value={form.values.city} error={form.error("city")} onInput={(x) => form.set("city", x)} />
-          <TextField label="Год рождения" inputmode="numeric" maxLength={4} value={form.values.birth_year} error={form.error("birth_year")} onInput={(x) => form.set("birth_year", x.replace(/\D/g, ""))} />
+          <TextField label="Год рождения" inputmode="numeric" maxLength={4} pattern="\d{4}" value={form.values.birth_year} error={form.error("birth_year")} onInput={(x) => form.set("birth_year", x.replace(/\D/g, ""))} />
           <SelectField label="Пол" value={form.values.gender} onChange={(x) => form.set("gender", x as "" | "m" | "f")}
             options={[{ value: "", label: "Не указан" }, { value: "m", label: "Мужской" }, { value: "f", label: "Женский" }]} />
         </div>
         <Checkbox checked={form.values.pd_consent} onChange={(x) => form.set("pd_consent", x)} error={form.error("pd_consent")}
-          label={<>Я даю согласие на обработку персональных данных в соответствии с 152-ФЗ</>}
+          label="Я даю согласие на обработку персональных данных в соответствии с 152-ФЗ"
           hint="Данные используются для записи на старты и формирования протоколов. Профиль по умолчанию скрыт от других пользователей." />
         <Button type="submit" fullWidth size="lg" loading={form.submitting()}>Создать аккаунт</Button>
       </form>

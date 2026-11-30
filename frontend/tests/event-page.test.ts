@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { distanceAvailability, registrationUiState, submitLabel } from "../src/features/registration/state.ts";
+import { deadlineNote, distanceAvailability, registrationUiState, submitLabel } from "../src/features/registration/state.ts";
 import { latLngAtKm, sliceTrack } from "../src/features/elevation-chart/geometry.ts";
 import { trackFromGeoJson } from "../src/features/map/layers.ts";
 import { avgSpeed, gapToLeader, leaderTime, placeLabel } from "../src/features/results/format.ts";
@@ -65,4 +65,18 @@ test("таблица результатов: лидер, отставание, �
   assert.equal(placeLabel({ rank_overall: 3, status: "finished" }), "3");
   assert.equal(placeLabel({ rank_overall: null, status: "dnf" }), "—");
   assert.equal(leaderTime([{ finish_time_ms: null, status: "dnf" }]), null);
+});
+
+test("срок приёма заявок: остаток до дедлайна и его срочность", () => {
+  const now = new Date("2026-06-01T12:00:00Z");
+  const note = (iso: string | null) => deadlineNote(iso, now);
+  assert.equal(note(null), null);
+  assert.equal(note("не дата"), null);
+  assert.deepEqual(note("2026-06-10T12:00:00Z"), { remaining: "осталось 9 дней", urgency: "calm" });
+  assert.deepEqual(note("2026-06-02T12:00:00Z"), { remaining: "остался последний день", urgency: "soon" });
+  assert.deepEqual(note("2026-06-01T16:30:00Z"), { remaining: "осталось 4 часа", urgency: "urgent" });
+  assert.deepEqual(note("2026-06-01T12:20:00Z"), { remaining: "осталось 20 минут", urgency: "urgent" });
+  assert.deepEqual(note("2026-05-31T12:00:00Z"), { remaining: "приём заявок завершён", urgency: "urgent" });
+  assert.equal(note("2026-06-22T12:00:00Z")?.remaining, "осталось 21 день");   // склонение
+  assert.equal(note("2026-06-03T11:00:00Z")?.remaining, "осталось 1 день");
 });

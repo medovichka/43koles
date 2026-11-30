@@ -3,7 +3,7 @@ import * as v from "valibot";
 import { AuthLayout } from "../../features/auth/AuthLayout";
 import { usePageTitle } from "../../app/title";
 import { login } from "../../shared/api/session";
-import { applyApiError, createFormState, emailRule, validate } from "../../shared/lib/forms";
+import { applyApiError, createFormState, emailRule, focusFirstInvalid, validate } from "../../shared/lib/forms";
 import { Button } from "../../shared/ui/button";
 import { TextField } from "../../shared/ui/fields";
 
@@ -24,7 +24,11 @@ export default function LoginPage() {
     e.preventDefault();
     form.setFormError(null);
     const r = validate(schema, form.values);
-    if (!r.ok) return form.setErrors(r.errors);
+    if (!r.ok) {
+      form.setErrors(r.errors);
+      queueMicrotask(() => focusFirstInvalid());   // фокус на первое поле с ошибкой
+      return;
+    }
     form.setSubmitting(true);
     try {
       await login(r.value.email, r.value.password);

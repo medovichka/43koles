@@ -1,6 +1,6 @@
 import { QueryClientProvider } from "@tanstack/solid-query";
-import { Route, Router } from "@solidjs/router";
-import { onMount, type Component } from "solid-js";
+import { Route, Router, useCurrentMatches, useParams } from "@solidjs/router";
+import { For, createEffect, createMemo, createSignal, onMount, type Component } from "solid-js";
 import { queryClient } from "../shared/api/query-client";
 import { initSession } from "../shared/api/session";
 import { applyTheme, theme } from "./theme";
@@ -10,6 +10,52 @@ import { pages } from "./routes";
 
 const guestOnly = (Page: Component) => () => (<GuestOnly><Page /></GuestOnly>);
 
+interface Tab { key: string; Page: Component }
+
+/**
+ * Слои страниц (не путать с View Transitions): каждая открытая страница остаётся в DOM со своими данными
+ * и отрисовкой, а не размонтируется при переходе. Активный слой — первый; лишние отбрасываются (MAX_TABS),
+ * чтобы не копить DOM.
+ */
+const MAX_TABS = 4;
+
+function RouterRoot() {
+  const matches = useCurrentMatches();
+  const params = useParams();
+  const [tabs, setTabs] = createSignal<Tab[]>([]);
+  const route = createMemo(() => matches()[matches().length - 1]);
+  const key = createMemo(() => (route() ? route()!.route.originalPath + "|" + Object.values(params).join("/") : ""));
+  createEffect(() => {
+    const k = key();
+    const Page = (route()?.route as { component?: Component } | undefined)?.component;
+    if (!k || !Page) return;
+    setTabs((prev) => {
+      if (prev.at(0)?.key === k) return prev;
+      // Возврат на ранее открытую страницу — без пересоздания: берём уже смонтированный слой
+      // (со своим состоянием и прокруткой) и поднимаем его наверх.
+      const existing = prev.find((t) => t.key === k);
+      if (existing) return [existing, ...prev.filter((t) => t.key !== k)];
+      const kept = prev.slice(0, MAX_TABS - 1);
+      return [{ key: k, Page }, ...kept];
+    });
+  });
+  return (
+    <Shell>
+      <For each={tabs()}>
+        {(tab, i) => (
+          /* Скрытый слой выключен из порядка Tab и Accessibility Tree через `inert` на обёртке:
+              сама страница занимает позиционный слот Solid, поэтому обёртку не трогаем. */
+          <div class="page-layer" data-active={i() === 0 ? "" : undefined}>
+            <div data-page-body inert={i() !== 0}>
+              <tab.Page />
+            </div>
+          </div>
+        )}
+      </For>
+    </Shell>
+  );
+}
+
 export default function App() {
   onMount(() => {
     applyTheme(theme());
@@ -17,7 +63,7 @@ export default function App() {
   });
   return (
     <QueryClientProvider client={queryClient}>
-      <Router root={Shell}>
+      <Router root={RouterRoot}>
         <Route path="/" component={pages.home} />
         <Route path="/archive" component={pages.archive} />
         <Route path="/events/:slug" component={pages.event} />

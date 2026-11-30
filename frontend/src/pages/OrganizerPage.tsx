@@ -1,6 +1,6 @@
 import { For, Show, createMemo, createSignal } from "solid-js";
 import { A } from "@solidjs/router";
-import { createInfiniteQuery } from "@tanstack/solid-query";
+import { createInfiniteQuery, keepPreviousData } from "@tanstack/solid-query";
 import { usePageTitle } from "../app/title";
 import { api } from "../shared/api/session";
 import { qk } from "../shared/api/keys";
@@ -29,6 +29,8 @@ export default function OrganizerPage() {
     queryKey: qk.organizer.events(status()),
     queryFn: ({ pageParam, signal }) => api.get<Page<OrganizerEventListItem>>("/organizer/events", { query: { status: status() ?? undefined, cursor: pageParam, limit: 20 }, signal }),
     initialPageParam: undefined as string | undefined,
+    staleTime: 60_000,
+    placeholderData: keepPreviousData,   // переключение статуса не мигает скелетоном
     getNextPageParam: (last: Page<OrganizerEventListItem>) => last.next_cursor ?? undefined,
   }));
   const items = createMemo(() => q.data?.pages.flatMap((p) => p.items) ?? []);
@@ -59,14 +61,14 @@ export default function OrganizerPage() {
                   const st = () => STATUS_META[ev.status];
                   return (
                     <li>
-                      <Card class="flex flex-wrap items-center gap-4">
+                      <Card class="row-card flex flex-wrap items-center gap-4">
                         <div class="min-w-0 flex-1">
                           <div class="mb-1 flex flex-wrap items-center gap-2">
                             <DisciplineBadge code={ev.discipline.code} title={ev.discipline.title} />
                             <Badge tone={st().tone}>{st().label}</Badge>
                             <Show when={ev.my_role !== "owner"}><Badge>{ev.my_role}</Badge></Show>
                           </div>
-                          <A href={`/organizer/events/${ev.id}`} class="text-base font-semibold text-fg">{ev.title}</A>
+                          <A href={`/organizer/events/${ev.id}`} class="row-link text-base font-semibold text-fg">{ev.title}</A>
                           <p class="mt-0.5 text-sm text-muted">{formatDateTime(ev.start_at)}</p>
                         </div>
                         <div class="flex flex-wrap items-center gap-2 text-xs">
@@ -76,7 +78,8 @@ export default function OrganizerPage() {
                         </div>
                         <div class="flex items-center gap-2">
                           <ButtonLink href={`/organizer/events/${ev.id}/route`} variant="secondary" size="sm" icon="map">Маршрут</ButtonLink>
-                          <ButtonLink href={`/organizer/events/${ev.id}`} variant="primary" size="sm" icon="edit">Управлять</ButtonLink>
+                          {/* Вся карточка ведёт в мастер события; «Управлять» дублирует это явно и остаётся кнопкой для клавиатуры */}
+                          <ButtonLink href={`/organizer/events/${ev.id}`} variant="primary" size="sm" icon="edit" aria-label={`Управлять: ${ev.title}`}>Управлять</ButtonLink>
                         </div>
                       </Card>
                     </li>

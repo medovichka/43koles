@@ -1,12 +1,13 @@
 import type { ParentComponent } from "solid-js";
-import { ErrorBoundary, For, Show, Suspense, createSignal } from "solid-js";
-import { A, useLocation } from "@solidjs/router";
+import { ErrorBoundary, For, Show, Suspense, createEffect, createSignal, onCleanup } from "solid-js";
+import { A, useIsRouting, useLocation } from "@solidjs/router";
 import { DropdownMenu } from "@kobalte/core/dropdown-menu";
 import { toast, ToastRegion } from "../../shared/ui/toast";
 import { Icon, type IconName } from "../../shared/ui/icon";
 import { IconButton, ButtonLink, Button } from "../../shared/ui/button";
 import { Alert, ErrorState } from "../../shared/ui/display";
 import { api, hasRole, isAuthed, logout, user } from "../../shared/api/session";
+import { useInbox } from "../../features/profile/api";
 import { cn } from "../../shared/ui/cn";
 import { theme, toggleTheme } from "../theme";
 import { PageFallback } from "../guards";
@@ -30,18 +31,33 @@ const Logo = () => (
 
 const navLink = "inline-flex min-h-tap items-center gap-2 rounded-xl px-3 text-sm font-medium text-muted no-underline transition-colors hover:bg-surface-2 hover:text-fg hover:no-underline";
 
+/**
+ * Непросмотренные уведомления: в шапке их видно всегда, а не только если зайти в кабинет.
+ * Запрос один на всю сессию (общий ключ кэша с лентой уведомлений в кабинете).
+ */
+function useUnreadInbox(): () => number {
+  const inbox = useInbox();
+  return () => (inbox.data?.items ?? []).filter((n) => !n.read_at).length;
+}
+
 function UserMenu() {
   const initials = () => { const u = user(); return u ? `${u.first_name[0] ?? ""}${u.last_name[0] ?? ""}`.toUpperCase() : ""; };
+  const unread = useUnreadInbox();
   return (
     <DropdownMenu placement="bottom-end">
       <DropdownMenu.Trigger class="flex h-11 w-11 items-center justify-center overflow-hidden rounded-full border border-border-strong bg-surface-2 text-sm font-bold text-fg hover:border-accent" aria-label="Меню пользователя">
         <Show when={user()?.avatar_url} fallback={initials()}><img src={user()!.avatar_url!} alt="" class="h-full w-full object-cover" /></Show>
       </DropdownMenu.Trigger>
       <DropdownMenu.Portal>
-        <DropdownMenu.Content class="z-50 min-w-[220px] rounded-xl border border-border bg-surface p-1 shadow-card animate-fade-in">
+        {/* popover="manual" — в верхний слой браузера: слой страницы с contain: layout обрезал бы меню */}
+        <DropdownMenu.Content {...{ popover: "manual" }} class="m-0 min-w-[220px] overflow-visible rounded-xl border border-border bg-surface p-1 shadow-card animate-fade-in">
           <div class="px-3 py-2"><p class="truncate text-sm font-semibold">{user()?.last_name} {user()?.first_name}</p><p class="truncate text-xs text-muted">{user()?.email}</p></div>
           <DropdownMenu.Separator class="my-1 border-border" />
           <MenuLink href="/me" icon="user">Личный кабинет</MenuLink>
+          <DropdownMenu.Item as={A} href="/me?tab=notifications" class="flex min-h-tap cursor-pointer items-center gap-2 rounded-lg px-3 text-sm text-fg no-underline outline-none hover:no-underline data-[highlighted]:bg-surface-2">
+            <Icon name="bell" size={16} />Уведомления
+            <Show when={unread() > 0}><span class="ml-auto rounded-full bg-accent px-2 text-xs font-semibold text-accent-fg">{unread() > 99 ? "99+" : unread()}</span></Show>
+          </DropdownMenu.Item>
           <Show when={hasRole("organizer")}><MenuLink href="/organizer" icon="flag">Кабинет организатора</MenuLink></Show>
           <Show when={hasRole("admin")}><MenuLink href="/admin" icon="shield">Модерация</MenuLink></Show>
           <DropdownMenu.Separator class="my-1 border-border" />
@@ -83,6 +99,22 @@ function VerifyBanner() {
   );
 }
 
+/** Кнопка уведомлений в шапке: цифра над колокольчиком, доступное имя включает количество. */
+function InboxButton() {
+  const loc = useLocation();
+  const unread = useUnreadInbox();
+  return (
+    <A href="/me?tab=notifications" aria-label={unread() > 0 ? `Уведомления, непрочитанных: ${unread()}` : "Уведомления"}
+      aria-current={loc.search.includes("tab=notifications") ? "page" : undefined}
+      class="relative inline-flex h-11 w-11 items-center justify-center rounded-full text-fg hover:bg-surface-2 no-underline hover:no-underline">
+      <Icon name="bell" size={20} />
+      <Show when={unread() > 0}>
+        <span aria-hidden="true" class="absolute right-1 top-1 min-w-[18px] rounded-full bg-accent px-1 text-center text-[11px] font-bold leading-[18px] text-accent-fg">{unread() > 99 ? "99+" : unread()}</span>
+      </Show>
+    </A>
+  );
+}
+
 function BottomNav() {
   const loc = useLocation();
   const items = (): NavItem[] => [
@@ -112,12 +144,22 @@ function BottomNav() {
 export const Shell: ParentComponent = (props) => {
   const loc = useLocation();
   const immersive = () => /^\/organizer\/events\/[^/]+\/route$/.test(loc.pathname);   // полноэкранный редактор маршрута
+  const isRouting = useIsRouting();
+  // Полоса прогресса появляется только если переход действительно затянулся (медленная сеть),
+  // иначе мгновенные переходы мигали бы индикатором.
+  const [slow, setSlow] = createSignal(false);
+  createEffect(() => {
+    if (!isRouting()) { setSlow(false); return; }
+    const t = setTimeout(() => setSlow(true), 120);
+    onCleanup(() => clearTimeout(t));
+  });
   return (
     <div class="flex min-h-screen flex-col">
       <a href="#main" class="visually-hidden focus:not-visually-hidden fixed left-2 top-2 z-[70] rounded-lg bg-accent px-4 py-2 font-semibold text-accent-fg focus:static">Перейти к содержимому</a>
       <Show when={!immersive()}>
         <header class="sticky top-0 z-40 border-b border-border bg-bg/90 backdrop-blur">
-          <div class="mx-auto flex h-16 max-w-7xl items-center gap-3 px-4">
+          {/* relative — якорь полосы прогресса */}
+          <div class="relative mx-auto flex h-[var(--header-h)] max-w-7xl items-center gap-3 px-4">
             <Logo />
             <nav aria-label="Разделы" class="ml-6 hidden items-center gap-1 md:flex">
               <For each={NAV}>
@@ -137,17 +179,24 @@ export const Shell: ParentComponent = (props) => {
                   <ButtonLink href="/auth/login" variant="ghost">Войти</ButtonLink>
                   <ButtonLink href="/auth/register" variant="primary">Регистрация</ButtonLink>
                 </div>}>
+                <InboxButton />
                 <UserMenu />
               </Show>
             </div>
           </div>
+          {/* Полоса прогресса: появляется только на затянувшихся переходах, лежит под кнопками шапки */}
+          <Show when={slow()}>
+            <div class="route-progress" role="status" aria-label="Загрузка страницы" />
+          </Show>
         </header>
         <VerifyBanner />
       </Show>
-      <main id="main" tabindex="-1" class={cn("flex-1 focus-visible:outline-none", !immersive() && "pb-20 md:pb-0")}>
-        <ErrorBoundary fallback={(err, reset) => <div class="mx-auto max-w-2xl px-4 py-12"><ErrorState error={err} onRetry={reset} /></div>}>
-          <Suspense fallback={<PageFallback />}>{props.children}</Suspense>
-        </ErrorBoundary>
+      <main id="main" tabindex="-1" class={cn("relative flex-1 focus-visible:outline-none", !immersive() && "pb-20 md:pb-0")}>
+        <div class="page-slot" aria-busy={isRouting() ? "true" : undefined}>
+          <ErrorBoundary fallback={(err, reset) => <div class="mx-auto max-w-2xl px-4 py-12"><ErrorState error={err} onRetry={reset} /></div>}>
+            <Suspense fallback={<PageFallback />}>{props.children}</Suspense>
+          </ErrorBoundary>
+        </div>
       </main>
       <Show when={!immersive()}>
         <footer class="hidden border-t border-border py-6 text-center text-xs text-muted md:block">

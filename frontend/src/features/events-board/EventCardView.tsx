@@ -47,6 +47,8 @@ export interface EventCardViewProps {
   event: EventCard;
   highlighted?: boolean;
   onHover?: (id: string | null) => void;
+  /** Кнопка на миниатюре карты: показать точку старта на большой карте, не уходя со страницы */
+  onShowOnMap?: () => void;
   compact?: boolean;
 }
 
@@ -68,13 +70,26 @@ export const EventCardView: Component<EventCardViewProps> = (props) => {
   };
 
   return (
+    /*
+     * Вся карточка кликабельна через растянутую ссылку заголовка (`.card-link::after`), а кнопки
+     * «избранное» и «на карте» подняты над наложением — так независимые действия остаются рабочими
+     * и для мыши, и с клавиатуры. Сам `article` — не ссылка: доступное имя ссылки — только заголовок.
+     */
     <article id={`event-${e().id}`} data-event-id={e().id}
-      class={cn("group relative flex flex-col overflow-hidden rounded-xl border bg-surface shadow-card transition-colors sm:flex-row", props.highlighted ? "border-accent ring-2 ring-accent/40" : "border-border hover:border-border-strong")}
+      class={cn("event-card group relative flex flex-col overflow-hidden rounded-xl border bg-surface shadow-card transition-colors sm:flex-row",
+        props.highlighted ? "border-accent ring-2 ring-accent/40" : "border-border hover:border-border-strong")}
       onMouseEnter={() => props.onHover?.(e().id)} onMouseLeave={() => props.onHover?.(null)} onFocusIn={() => props.onHover?.(e().id)} onFocusOut={() => props.onHover?.(null)}>
       <Show when={!props.compact}>
         <div class="relative aspect-video w-full shrink-0 overflow-hidden bg-surface-2 sm:aspect-auto sm:w-48 md:w-56">
           <Show when={e().cover_url} fallback={<div class={cn("flex h-full min-h-[96px] items-center justify-center", disciplineText(e().discipline.code))}><Icon name={disciplineIcon(e().discipline.code)} size={44} class="opacity-60" /></div>}>
+            {/* Ниже первого экрана — lazy; fetchpriority не ставим: у обложек ленты нет LCP-приоритета */}
             <img src={e().cover_url!} alt="" loading="lazy" decoding="async" width="448" height="252" class="h-full w-full object-cover" />
+          </Show>
+          <Show when={props.onShowOnMap}>
+            <button type="button" onClick={() => props.onShowOnMap?.()} aria-label={`Показать старт «${e().title}» на карте`}
+              class="absolute bottom-2 left-2 inline-flex min-h-9 items-center gap-1.5 rounded-full border border-border-strong bg-bg/85 px-3 text-xs font-medium text-fg backdrop-blur hover:bg-surface-2">
+              <Icon name="map-pin" size={14} />На карте
+            </button>
           </Show>
         </div>
       </Show>
@@ -85,7 +100,9 @@ export const EventCardView: Component<EventCardViewProps> = (props) => {
           <PhaseBadge phase={e().phase} />
           <Show when={my()}>{(m) => <Badge tone={m().tone} icon="check">{m().text}</Badge>}</Show>
         </div>
-        <h3 class="text-lg leading-snug"><A href={`/events/${e().slug}`} class="text-fg no-underline after:absolute after:inset-0 hover:text-accent hover:no-underline">{e().title}</A></h3>
+        <h3 class="text-lg leading-snug">
+          <A href={`/events/${e().slug}`} class="card-link text-fg no-underline after:absolute after:inset-0 after:rounded-xl hover:text-accent hover:no-underline">{e().title}</A>
+        </h3>
         <ul class="flex flex-col gap-1 text-sm text-muted">
           <li class="flex items-start gap-2"><Icon name="calendar" size={16} class="mt-0.5" /><span>{formatDateRange(e().start_at, e().end_at, e().timezone)}<Show when={e().phase !== "finished" && e().phase !== "cancelled"}><span class="ml-2 text-accent">{countdown(e().start_at, e().end_at)}</span></Show></span></li>
           <Show when={e().start_point_name || e().start_address}><li class="flex items-start gap-2"><Icon name="map-pin" size={16} class="mt-0.5" /><span>{[e().start_point_name, e().start_address].filter(Boolean).join(", ")}</span></li></Show>
@@ -110,9 +127,10 @@ export const EventCardView: Component<EventCardViewProps> = (props) => {
           <Show when={e().protocol_status === "pending"}><Badge icon="clock">Протокол ожидается</Badge></Show>
         </div>
       </div>
-      <div class="absolute right-2 top-2 z-10 sm:static sm:p-2">
+      {/* Обёртка статична, чтобы поднятая кнопка позиционировалась относительно карточки, а не обёртки */}
+      <div class="static sm:p-2">
         <IconButton icon="heart" label={e().is_favorite ? "Убрать из избранного" : "Добавить в избранное"} pressed={e().is_favorite} onClick={toggleFav}
-          class={cn("bg-bg/70 backdrop-blur sm:bg-transparent", e().is_favorite && "text-danger")} />
+          class={cn("absolute right-2 top-2 bg-bg/70 backdrop-blur sm:static sm:bg-transparent", e().is_favorite && "text-danger")} />
       </div>
     </article>
   );
