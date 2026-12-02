@@ -5,7 +5,7 @@
 import { createSignal } from "solid-js";
 import { createApiClient } from "./client";
 import { queryClient } from "./query-client";
-import type { Role, SessionOut, UserOut } from "./types";
+import type { Role, SavedAccount, SessionOut, UserOut } from "./types";
 
 export type SessionStatus = "loading" | "guest" | "authed";
 export const CSRF_COOKIE = "kolesa_csrf";
@@ -52,15 +52,41 @@ export const hasRole = (min: Role): boolean => {
 };
 
 export function applySession(s: SessionOut): void {
+  const switched = user() !== null && user()!.id !== s.user.id;   // именно смена аккаунта, а не восстановление после F5
   storeToken(s.access_token);
   setUser(s.user);
   setStatus("authed");
   // Кэш запросов — личный: после смены аккаунта на том же устройстве он не должен достаться следующему.
   // Черновики маршрутов и тема оформления от пользователя не зависят, их не трогаем.
   if (readOwner() !== s.user.id) {
-    void queryClient.invalidateQueries();
+    if (switched) queryClient.clear();          // другой аккаунт: не показывать даже мгновение старых данных
+    else void queryClient.invalidateQueries();
     writeOwner(s.user.id);
   }
+}
+
+/*
+ * Быстрая смена аккаунтов. Refresh-токены до 5 вошедших аккаунтов хранит сервер в HttpOnly-cookie
+ * kolesa_sessions — JS их не видит, поэтому в браузере не остаётся ни паролей, ни чужих токенов.
+ */
+export async function listAccounts(): Promise<SavedAccount[]> {
+  return api.get<SavedAccount[]>("/auth/accounts", { auth: false });
+}
+
+export async function switchAccount(userId: string): Promise<SessionOut> {
+  const s = await api.post<SessionOut>("/auth/switch", { user_id: userId }, {
+    auth: false,
+    headers: { "X-CSRF-Token": readCookie(CSRF_COOKIE) ?? "" },
+  });
+  applySession(s);
+  return s;
+}
+
+/** Вход вторым аккаунтом, не выходя из первого: его сессия остаётся в kolesa_sessions. */
+export async function addAccount(email: string, password: string): Promise<SessionOut> {
+  const s = await api.post<SessionOut>("/auth/login", { email, password }, { auth: false });
+  applySession(s);
+  return s;
 }
 
 /** Кто владел localStorage на прошлой загрузке — чтобы не показать чужие кэши новому аккаунту. */
@@ -80,6 +106,26 @@ export function updateUser(u: UserOut): void {
  * токена и не отзывает сессию. Только если токена нет или он отвергнут как аннулированный, идёт
  * ротация refresh — и всегда ровно один раз на страницу.
  */
+/** Текущий access-токен (для SSE-потока уведомлений, которому нужен заголовок Authorization). */
+export const getAccessToken = (): string | null => accessToken ?? readStoredToken();
+
+/**
+ * Скачивание защищённого файла (GPX, CSV) через API-клиент: обычный <a href> не передаёт
+ * Authorization, поэтому приватный (ещё не опубликованный) файл сервер отдаёт как 404.
+ */
+export async function downloadAuthFile(apiPath: string, filename: string): Promise<void> {
+  const path = apiPath.replace(/^\/api\/v1/, "");
+  const blob = await api.request<Blob>("GET", path, { parse: "blob", headers: { Accept: "*/*" } });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = filename;
+  document.body.append(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 10_000);
+}
+
 export async function initSession(): Promise<void> {
   if (!readCookie(CSRF_COOKIE)) { storeToken(null); setStatus("guest"); return; }
   const stored = readStoredToken();

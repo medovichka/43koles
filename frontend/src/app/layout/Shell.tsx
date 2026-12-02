@@ -1,12 +1,17 @@
 import type { ParentComponent } from "solid-js";
 import { ErrorBoundary, For, Show, Suspense, createEffect, createSignal, onCleanup } from "solid-js";
-import { A, useIsRouting, useLocation } from "@solidjs/router";
+import { A, useIsRouting, useLocation, useNavigate } from "@solidjs/router";
 import { DropdownMenu } from "@kobalte/core/dropdown-menu";
+import { useQueryClient } from "@tanstack/solid-query";
 import { toast, ToastRegion } from "../../shared/ui/toast";
 import { Icon, type IconName } from "../../shared/ui/icon";
 import { IconButton, ButtonLink, Button } from "../../shared/ui/button";
-import { Alert, ErrorState } from "../../shared/ui/display";
-import { api, hasRole, isAuthed, logout, user } from "../../shared/api/session";
+import { ErrorState } from "../../shared/ui/display";
+import { addAccount, api, getAccessToken, isAuthed, listAccounts, logout, switchAccount, user } from "../../shared/api/session";
+import { qk } from "../../shared/api/keys";
+import type { InAppNotification, SavedAccount } from "../../shared/api/types";
+import { TextField } from "../../shared/ui/fields";
+import { Dialog } from "../../shared/ui/overlays";
 import { useInbox } from "../../features/profile/api";
 import { cn } from "../../shared/ui/cn";
 import { theme, toggleTheme } from "../theme";
@@ -15,11 +20,15 @@ import { preloadRoute } from "../routes";
 
 interface NavItem { href: string; label: string; icon: IconName; end?: boolean; show?: () => boolean }
 
+// Кабинеты строго разграничены: admin — модерация, organizer — события (admin не «организатор»).
+const isOrganizerOnly = () => user()?.role === "organizer";
+const isAdminOnly = () => user()?.role === "admin";
+
 const NAV: NavItem[] = [
   { href: "/", label: "Календарь", icon: "calendar", end: true },
   { href: "/archive", label: "Архив", icon: "trophy" },
-  { href: "/organizer", label: "Организатору", icon: "flag", show: () => hasRole("organizer") },
-  { href: "/admin", label: "Модерация", icon: "shield", show: () => hasRole("admin") },
+  { href: "/organizer", label: "Организатору", icon: "flag", show: isOrganizerOnly },
+  { href: "/admin", label: "Модерация", icon: "shield", show: isAdminOnly },
 ];
 
 const Logo = () => (
@@ -40,39 +49,256 @@ function useUnreadInbox(): () => number {
   return () => (inbox.data?.items ?? []).filter((n) => !n.read_at).length;
 }
 
+/** Реал-тайм стек важных уведомлений слева снизу (#13). */
+function LiveNotifications() {
+  const qc = useQueryClient();
+  const inbox = useInbox();
+  const [popups, setPopups] = createSignal<InAppNotification[]>([]);
+  const seen = new Set<string>();
+  let initialized = false;
+  let owner: string | undefined;
+
+  const dismiss = (id: string) => setPopups((xs) => xs.filter((n) => n.id !== id));
+
+  // Новые непрочитанные уведомления из кэша ленты всплывают тостом слева снизу
+  createEffect(() => {
+    const uid = user()?.id;          // после смены аккаунта лента «инициализируется» заново
+    if (uid !== owner) { owner = uid; seen.clear(); initialized = false; setPopups([]); }
+    const items = inbox.data?.items;
+    if (!items) return;
+    if (!initialized) {
+      for (const n of items) seen.add(n.id);
+      initialized = true;
+      return;
+    }
+    const fresh: InAppNotification[] = [];
+    for (const n of items) {
+      if (!seen.has(n.id)) {
+        seen.add(n.id);
+        if (!n.read_at) fresh.push(n);
+      }
+    }
+    if (fresh.length) {
+      setPopups((prev) => [...fresh.reverse(), ...prev].slice(0, 4));
+      for (const n of fresh) setTimeout(() => dismiss(n.id), 12_000);
+    }
+  });
+
+  // SSE через fetch: поддерживает Authorization: Bearer (EventSource заголовки не умеет).
+  // Аккаунт — часть зависимости: при переключении старый поток закрывается, открывается новый.
+  createEffect(() => {
+    const uid = user()?.id;
+    if (!isAuthed() || !uid) return;
+    let closed = false;
+    let ac: AbortController | undefined;
+    let retryTimer: ReturnType<typeof setTimeout> | undefined;
+
+    const connect = async () => {
+      const token = getAccessToken();
+      if (!token || closed) return;
+      ac = new AbortController();
+      try {
+        const res = await fetch("/api/v1/users/me/notifications/stream", {
+          headers: { Authorization: `Bearer ${token}`, Accept: "text/event-stream" },
+          signal: ac.signal,
+        });
+        if (res.status === 401) {
+          await api.refresh().catch(() => null);
+          if (!closed) retryTimer = setTimeout(connect, 1000);
+          return;
+        }
+        if (!res.ok || !res.body) throw new Error("stream_failed");
+        const reader = res.body.getReader();
+        const dec = new TextDecoder();
+        let buf = "";
+        while (!closed) {
+          const { done, value } = await reader.read();
+          if (done) break;
+          buf += dec.decode(value, { stream: true });
+          const frames = buf.split("\n\n");
+          buf = frames.pop() ?? "";
+          if (frames.some((f) => f.includes("event: notification"))) {
+            void qc.invalidateQueries({ queryKey: qk.me.notifications });
+          }
+        }
+      } catch {
+        /* переподключение ниже */
+      }
+      if (!closed) retryTimer = setTimeout(connect, 5000);
+    };
+
+    void connect();
+    onCleanup(() => {
+      closed = true;
+      clearTimeout(retryTimer);
+      ac?.abort();
+    });
+  });
+
+  return (
+    <Show when={popups().length > 0}>
+      <div aria-live="polite" aria-label="Новые уведомления"
+        class="pointer-events-none fixed bottom-20 left-4 z-[60] flex w-[min(calc(100vw-2rem),24rem)] flex-col gap-2 md:bottom-4">
+        <For each={popups()}>
+          {(n) => (
+            <div role="status" class="pointer-events-auto flex flex-col gap-1.5 rounded-xl border border-accent/50 bg-surface p-3.5 shadow-card animate-slide-up">
+              <div class="flex items-start gap-2">
+                <Icon name={n.type === "moderation_result" ? "alert" : "bell"} size={18} class="mt-0.5 text-accent" />
+                <div class="min-w-0 flex-1">
+                  <p class="text-sm font-semibold text-fg">{n.title}</p>
+                  <Show when={n.body}><p class="mt-0.5 text-xs text-muted">{n.body}</p></Show>
+                </div>
+                <button type="button" aria-label="Скрыть уведомление" onClick={() => dismiss(n.id)}
+                  class="-mr-1 -mt-1 inline-flex h-8 w-8 items-center justify-center rounded-full text-muted hover:bg-surface-2">
+                  <Icon name="x" size={16} />
+                </button>
+              </div>
+              <Show when={n.link_url}>
+                <A href={n.link_url!} onClick={() => dismiss(n.id)} class="self-start text-xs font-semibold text-accent">
+                  Открыть →
+                </A>
+              </Show>
+            </div>
+          )}
+        </For>
+      </div>
+    </Show>
+  );
+}
+
+/** Модалка «Добавить аккаунт»: обычный вход вторым аккаунтом, первый остаётся сохранённым. */
+function AddAccountDialog(props: { open: boolean; onOpenChange: (open: boolean) => void; onAdded: () => void }) {
+  const nav = useNavigate();
+  const loc = useLocation();
+  const [email, setEmail] = createSignal("");
+  const [password, setPassword] = createSignal("");
+  const [error, setError] = createSignal<string | undefined>();
+  const [busy, setBusy] = createSignal(false);
+
+  const submit = async (e: SubmitEvent) => {
+    e.preventDefault();
+    setError(undefined);
+    setBusy(true);
+    try {
+      const s = await addAccount(email().trim(), password());
+      setEmail(""); setPassword("");
+      props.onOpenChange(false);
+      props.onAdded();
+      // Закрытые для новой роли разделы не оставляем открытыми
+      if (loc.pathname.startsWith("/admin") && s.user.role !== "admin") nav("/");
+      else if (loc.pathname.startsWith("/organizer") && s.user.role !== "organizer") nav("/");
+      toast.success(`Вы вошли как ${s.user.first_name} ${s.user.last_name}`);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Неверный e-mail или пароль");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <Dialog open={props.open} onOpenChange={props.onOpenChange} title="Добавить аккаунт" size="sm"
+      description="Текущий аккаунт останется в списке — переключаться можно одним нажатием.">
+      <form class="flex flex-col gap-4" onSubmit={submit} novalidate>
+        <TextField label="E-mail" type="email" autocomplete="username" required value={email()} onInput={(v) => { setEmail(v); setError(undefined); }} error={error()} />
+        <TextField label="Пароль" type="password" autocomplete="current-password" required value={password()} onInput={(v) => { setPassword(v); setError(undefined); }} />
+        <div class="flex justify-end gap-2">
+          <Button variant="ghost" onClick={() => props.onOpenChange(false)}>Отмена</Button>
+          <Button type="submit" variant="primary" loading={busy()}>Войти</Button>
+        </div>
+      </form>
+    </Dialog>
+  );
+}
+
 function UserMenu() {
+  const nav = useNavigate();
+  const loc = useLocation();
   const initials = () => { const u = user(); return u ? `${u.first_name[0] ?? ""}${u.last_name[0] ?? ""}`.toUpperCase() : ""; };
   const unread = useUnreadInbox();
+  const [accounts, setAccounts] = createSignal<SavedAccount[]>([]);
+  const [addOpen, setAddOpen] = createSignal(false);
+  const [switching, setSwitching] = createSignal<string | null>(null);
+
+  // Список сохранённых аккаунтов приходит с сервера (cookie HttpOnly): JS не читает refresh-токены
+  const refreshAccounts = () => { void listAccounts().then(setAccounts).catch(() => setAccounts([])); };
+  const others = () => accounts().filter((a) => !a.active && a.id !== user()?.id);
+
+  const leaveClosedSection = (role: string) => {
+    if (loc.pathname.startsWith("/admin") && role !== "admin") nav("/");
+    else if (loc.pathname.startsWith("/organizer") && role !== "organizer") nav("/");
+  };
+
+  const handleSwitch = async (acc: SavedAccount) => {
+    setSwitching(acc.id);
+    try {
+      const s = await switchAccount(acc.id);
+      leaveClosedSection(s.user.role);
+      toast.success(`Активный аккаунт: ${s.user.first_name} ${s.user.last_name}`);
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Не удалось переключить аккаунт");
+    } finally {
+      setSwitching(null);
+      refreshAccounts();
+    }
+  };
+
+  // modal={false}: модальное меню ставит невидимый слой-перехватчик кликов на всю страницу
   return (
-    <DropdownMenu placement="bottom-end">
+    <DropdownMenu placement="bottom-end" modal={false} onOpenChange={(open) => open && refreshAccounts()}>
       <DropdownMenu.Trigger class="flex h-11 w-11 items-center justify-center overflow-hidden rounded-full border border-border-strong bg-surface-2 text-sm font-bold text-fg hover:border-accent" aria-label="Меню пользователя">
         <Show when={user()?.avatar_url} fallback={initials()}><img src={user()!.avatar_url!} alt="" class="h-full w-full object-cover" /></Show>
       </DropdownMenu.Trigger>
       <DropdownMenu.Portal>
-        {/* popover="manual" — в верхний слой браузера: слой страницы с contain: layout обрезал бы меню */}
-        <DropdownMenu.Content {...{ popover: "manual" }} class="m-0 min-w-[220px] overflow-visible rounded-xl border border-border bg-surface p-1 shadow-card animate-fade-in">
+        <DropdownMenu.Content class="z-50 m-0 min-w-[220px] rounded-xl border border-border bg-surface p-1 shadow-card animate-fade-in">
           <div class="px-3 py-2"><p class="truncate text-sm font-semibold">{user()?.last_name} {user()?.first_name}</p><p class="truncate text-xs text-muted">{user()?.email}</p></div>
           <DropdownMenu.Separator class="my-1 border-border" />
           <MenuLink href="/me" icon="user">Личный кабинет</MenuLink>
-          <DropdownMenu.Item as={A} href="/me?tab=notifications" class="flex min-h-tap cursor-pointer items-center gap-2 rounded-lg px-3 text-sm text-fg no-underline outline-none hover:no-underline data-[highlighted]:bg-surface-2">
+          <DropdownMenu.Item onSelect={() => nav("/me?tab=notifications")} class="flex min-h-tap cursor-pointer items-center gap-2 rounded-lg px-3 text-sm text-fg outline-none data-[highlighted]:bg-surface-2">
             <Icon name="bell" size={16} />Уведомления
             <Show when={unread() > 0}><span class="ml-auto rounded-full bg-accent px-2 text-xs font-semibold text-accent-fg">{unread() > 99 ? "99+" : unread()}</span></Show>
           </DropdownMenu.Item>
-          <Show when={hasRole("organizer")}><MenuLink href="/organizer" icon="flag">Кабинет организатора</MenuLink></Show>
-          <Show when={hasRole("admin")}><MenuLink href="/admin" icon="shield">Модерация</MenuLink></Show>
+          <Show when={isOrganizerOnly()}><MenuLink href="/organizer" icon="flag">Кабинет организатора</MenuLink></Show>
+          <Show when={isAdminOnly()}><MenuLink href="/admin" icon="shield">Модерация</MenuLink></Show>
+
+          <Show when={others().length > 0}>
+            <DropdownMenu.Separator class="my-1 border-border" />
+            <p class="px-3 py-1 text-[11px] font-semibold uppercase tracking-wide text-muted">Сменить аккаунт</p>
+            <For each={others()}>
+              {(a) => (
+                <DropdownMenu.Item onSelect={() => void handleSwitch(a)} aria-busy={switching() === a.id ? "true" : undefined}
+                  class="flex min-h-tap cursor-pointer items-center gap-2 rounded-lg px-3 py-1.5 text-sm text-fg outline-none data-[highlighted]:bg-surface-2">
+                  <span class="flex h-7 w-7 shrink-0 items-center justify-center overflow-hidden rounded-full bg-surface-2 text-[11px] font-bold uppercase">
+                    <Show when={a.avatar_url} fallback={`${a.first_name[0] ?? ""}${a.last_name[0] ?? ""}`}><img src={a.avatar_url!} alt="" class="h-full w-full object-cover" /></Show>
+                  </span>
+                  <span class="min-w-0 flex-1">
+                    <span class="block truncate font-medium">{a.last_name} {a.first_name}</span>
+                    <span class="block truncate text-xs text-muted">{a.email} · {a.role}</span>
+                  </span>
+                </DropdownMenu.Item>
+              )}
+            </For>
+          </Show>
+          <DropdownMenu.Item onSelect={() => setAddOpen(true)}
+            class="flex min-h-tap cursor-pointer items-center gap-2 rounded-lg px-3 text-sm text-accent outline-none data-[highlighted]:bg-surface-2">
+            <Icon name="plus" size={16} />Добавить аккаунт
+          </DropdownMenu.Item>
+
           <DropdownMenu.Separator class="my-1 border-border" />
           <DropdownMenu.Item class="flex min-h-tap cursor-pointer items-center gap-2 rounded-lg px-3 text-sm text-fg outline-none data-[highlighted]:bg-surface-2" onSelect={() => void logout()}>
             <Icon name="log-out" size={16} />Выйти
           </DropdownMenu.Item>
         </DropdownMenu.Content>
       </DropdownMenu.Portal>
+      <AddAccountDialog open={addOpen()} onOpenChange={setAddOpen} onAdded={refreshAccounts} />
     </DropdownMenu>
   );
 }
 
 function MenuLink(props: { href: string; icon: IconName; children: string }) {
+  const nav = useNavigate();
   return (
-    <DropdownMenu.Item as={A} href={props.href} class="flex min-h-tap cursor-pointer items-center gap-2 rounded-lg px-3 text-sm text-fg no-underline outline-none hover:no-underline data-[highlighted]:bg-surface-2">
+    <DropdownMenu.Item onSelect={() => nav(props.href)}
+      class="flex min-h-tap cursor-pointer items-center gap-2 rounded-lg px-3 text-sm text-fg outline-none data-[highlighted]:bg-surface-2">
       <Icon name={props.icon} size={16} />{props.children}
     </DropdownMenu.Item>
   );
@@ -119,7 +345,8 @@ function BottomNav() {
   const loc = useLocation();
   const items = (): NavItem[] => [
     NAV[0]!, NAV[1]!,
-    ...(hasRole("organizer") ? [NAV[2]!] : []),
+    ...(isOrganizerOnly() ? [NAV[2]!] : []),
+    ...(isAdminOnly() ? [NAV[3]!] : []),
     ...(isAuthed() ? [{ href: "/me", label: "Кабинет", icon: "user" as IconName }] : [{ href: "/auth/login", label: "Войти", icon: "log-out" as IconName }]),
   ];
   const active = (i: NavItem) => (i.end ? loc.pathname === i.href : loc.pathname.startsWith(i.href));
@@ -200,10 +427,11 @@ export const Shell: ParentComponent = (props) => {
       </main>
       <Show when={!immersive()}>
         <footer class="hidden border-t border-border py-6 text-center text-xs text-muted md:block">
-          © 43Колеса · Календарь велособытий Кировской области · Погода: <a href="https://open-meteo.com/" target="_blank" rel="noopener noreferrer">Open-Meteo</a> (CC BY 4.0) · Карты: © OpenStreetMap
+          © 43Колеса · Календарь велособытий Кировской области
         </footer>
         <BottomNav />
       </Show>
+      <Show when={isAuthed()}><LiveNotifications /></Show>
       <ToastRegion />
     </div>
   );

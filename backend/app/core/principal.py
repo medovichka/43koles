@@ -1,4 +1,9 @@
-"""Субъект запроса и иерархия ролей: admin ⊃ organizer ⊃ athlete ⊃ guest. Чистый модуль."""
+"""Субъект запроса и иерархия ролей. Чистый модуль.
+
+Иерархия ROLE_LEVEL используется только для проверки «не ниже» (guard(min))… но для доступа к
+кабинетам роли строго разграничены: admin — модерация (/admin), organizer — события (/organizer).
+Поэтому чувствительные проверки используют role_is / require_exact_role.
+"""
 from __future__ import annotations
 
 from dataclasses import dataclass
@@ -23,3 +28,8 @@ class Principal:
 
 def role_at_least(role: str | None, minimum: str) -> bool:
     return ROLE_LEVEL.get(role or "guest", 0) >= ROLE_LEVEL[minimum]
+
+
+def role_is(role: str | None, expected: str) -> bool:
+    """Строгое равенство роли: admin не является organizer и наоборот."""
+    return role == expected

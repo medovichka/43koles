@@ -23,8 +23,8 @@ def _matches(header: str | None, etag: str) -> bool:
 
 
 def cache_control_for(base: str, personalised: bool) -> str:
-    """Ответ с персональными полями (моя заявка, избранное) нельзя отдавать из общих кэшей."""
-    return base.replace("public", "private", 1) if personalised else base
+    """Персональные ответы (избранное, моя заявка) не кэшируются браузером без ревалидации (ETag сохраняется)."""
+    return "private, no-cache" if personalised else base
 
 
 def json_response(request: Request, data: Any, *, cache_control: str, personalised: bool = False,

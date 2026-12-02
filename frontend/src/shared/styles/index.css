@@ -82,6 +82,9 @@
  * перехватывает ссылка, а с клавиатуры они остаются недостижимы под покрытием.
  * Фокус рисуется на карточке, а не на самой ссылке: иначе кольцо обрезается при overflow: hidden. */
 .event-card:has(a.card-link) { container-type: inline-size; }
+.event-card { overflow: visible; }   /* без max-height: обложка тянется по высоте карточки, кнопки не вылезают */
+.event-card a.card-link { position: relative; }
+.event-card a.card-link::after { z-index: 0; content: ""; position: absolute; inset: 0; border-radius: inherit; }
 .event-card a.card-link:focus-visible { outline: none; }
 .event-card:has(a.card-link:focus-visible) { outline: 2px solid rgb(var(--accent)); outline-offset: 2px; }
 .event-card:has(a.card-link:hover) { border-color: rgb(var(--border-strong)); }
@@ -94,7 +97,7 @@
  * Вся карточка ведёт в одно место (мастер события / само событие), прочие действия — независимые
  * кнопки поверх наложения. Селектор ограничен `.row-card`, чтобы не задевать карточки ленты. */
 .row-card:has(a.row-link) { position: relative; }
-.row-card a.row-link::after { content: ""; position: absolute; inset: 0; }
+.row-card a.row-link::after { content: ""; position: absolute; inset: 0; z-index: 0; }
 .row-card a.row-link:focus-visible { outline: none; }
 .row-card:has(a.row-link:focus-visible) { outline: 2px solid rgb(var(--accent)); outline-offset: 2px; }
 .row-card:has(a.row-link:hover) { border-color: rgb(var(--border-strong)); }
@@ -172,21 +175,12 @@ input[aria-invalid="true"],
 textarea[aria-invalid="true"],
 select[aria-invalid="true"] { border-color: rgb(var(--danger)); }
 
-/* ── Страницы: кэш рендера вместо повторного монтирования ────────────────────
- * Каждая страница — отдельный слой в одной ячейке grid: при переходе новая монтируется над прошлой,
- * а прошлая остаётся отрисованной со своими данными (не перезапрашивает их при возврате). Ручную схему
- * выбрал вместо View Transitions: те снимают снимок всего документа и на первом же переходе моргают. */
+/* ── Страницы ─────────────────────────────────────────────────────────────────
+ * В DOM одновременно ровно одна страница (App.tsx): скрытые слои продолжали слушать useLocation()
+ * и вызывали <Navigate> при смене ?tab=/фильтров — циклы редиректов и перехват кликов. */
 .page-slot { position: relative; display: grid; }
 .page-layer { grid-area: 1 / 1; min-inline-size: 0; }   /* min-width:auto у grid-элемента рвёт широкие таблицы */
 .page-layer [data-page-body] { min-inline-size: 0; }
-/* `contain: layout` обрезает выпадающие панели (календарь, подсказки времени), которые физически
- * живут вне поля, — их нужно поднимать в «верхний слой» через popover, см. DateTimeField.tsx. */
-/* Скрытая страница сохраняет состояние отрисовки (content-visibility: hidden), но не занимает места
- * и не участвует в раскладке; её нет в Accessibility Tree, а `inert` на обёртке убирает её из порядка Tab. */
-.page-layer:not([data-active]) { content-visibility: hidden; position: absolute; inset-block-start: 0; inset-inline: 0; }
-@supports not (content-visibility: hidden) {
-  .page-layer:not([data-active]) { display: none; }
-}
 /* Минимальная высота (по малой высоте экрана — без учёта адресной строки): страница не «схлопывает» футер */
 .page-slot { min-block-size: calc(100svh - var(--header-h)); }
 
@@ -219,8 +213,8 @@ select[aria-invalid="true"] { border-color: rgb(var(--danger)); }
   .route-progress::after { animation: none; inline-size: 100%; opacity: 0.6; }
 }
 /* Горизонтальный вылет страницы (широкие таблицы, длинные заголовки) не растягивает документ:
- * `overflow: clip` не создаёт скролл-контейнер, в отличие от hidden. */
-.page-layer, .page-layer [data-page-body] { overflow: clip; }
+ * `overflow-x: clip` не создаёт скролл-контейнер и НЕ обрезает выпадающие панели по вертикали. */
+.page-layer, .page-layer [data-page-body] { overflow-x: clip; }
 
 /* ── Выбор даты и времени ─────────────────────────────────────────────────────
  * Панель — настоящий <dialog popover="manual"> в верхнем слое браузера: без showModal страница
@@ -252,3 +246,11 @@ select[aria-invalid="true"] { border-color: rgb(var(--danger)); }
 }
 /* Браузер без popover: панель показана обычным <dialog open>, позиция задаёт JS */
 .date-picker[open] { display: block; }
+
+/* Кнопки внутри растянутой ссылки (@clickable по конвенции репозитория): position: relative; z-index: 1
+ * поднимает их над .card-link::after / .row-link::after (z-index: 0), иначе клик по кнопке
+ * открывает карточку. */
+.card-link,
+.row-link { position: relative; }
+.card-link::after,
+.row-link::after { z-index: 0; }

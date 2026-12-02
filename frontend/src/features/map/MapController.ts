@@ -8,10 +8,23 @@ import { debounce } from "../route-editor/latest-runner";
 import { iconSvgString, type IconName } from "../../shared/ui/icon";
 import { loadLeaflet } from "./leaflet-loader";
 
-export const TILE_URL = (import.meta.env.VITE_TILE_URL as string | undefined) || "https://tile.openstreetmap.org/{z}/{x}/{y}.png";
-export const TILE_ATTRIBUTION = (import.meta.env.VITE_TILE_ATTRIBUTION as string | undefined) || "© участники <a href=\"https://www.openstreetmap.org/copyright\">OpenStreetMap</a>";
+/**
+ * Тайлы — self-hosted (tileserver-gl, контейнер «tiles»): стили собраны из PBF с удалёнными
+ * военными объектами (military=*, landuse=military, building=military/bunker). Стандартный стиль
+ * Carto/OSM их рисует, поэтому публичные тайлы по умолчанию не используем. VITE_TILE_URL — переопределение.
+ */
 export const KIROV_CENTER: LatLng = [58.6, 49.66];
+/** Киров + ~20 км: камера ограничена областью обслуживания (Valhalla/тайлы). */
+export const KIROV_BOUNDS: [[number, number], [number, number]] = [[58.38, 49.25], [58.82, 50.08]];
 export const ROUTE_MIN_ZOOM = 9;
+const DEFAULT_ZOOM = 11;
+
+const tileUrl = (): string => {
+  const env = import.meta.env.VITE_TILE_URL as string | undefined;
+  if (env) return env;
+  const isDark = document.documentElement.getAttribute("data-theme") !== "light";
+  return `/tiles/styles/${isDark ? "kirov-dark" : "kirov-light"}/{z}/{x}/{y}.png`;
+};
 
 import type { MapPoint, MapRoute } from "./layers";
 export type { MapPoint, MapRoute } from "./layers";
@@ -67,8 +80,12 @@ export function resolveColor(cssVar: string): string {
 export async function createMapController(el: HTMLElement, opts: MapOptions = {}): Promise<MapController> {
   const L = await loadLeaflet();
   const c = opts.center ?? KIROV_CENTER;
-  const map = L.map(el, { center: [c[0], c[1]], zoom: opts.zoom ?? 7, renderer: L.canvas({ padding: 0.5, tolerance: 8 }), worldCopyJump: false, minZoom: 4 });
-  if (opts.tiles !== false) L.tileLayer(TILE_URL, { maxZoom: 18, attribution: TILE_ATTRIBUTION, crossOrigin: true }).addTo(map);
+  const map = L.map(el, {
+    center: [c[0], c[1]], zoom: opts.zoom ?? DEFAULT_ZOOM, renderer: L.canvas({ padding: 0.5, tolerance: 8 }),
+    worldCopyJump: false, minZoom: 10, maxZoom: 18, maxBounds: KIROV_BOUNDS, maxBoundsViscosity: 0.85,
+    attributionControl: false,   // без плашки Leaflet с флагом: атрибуции — в README
+  });
+  const tilesLayer = opts.tiles !== false ? L.tileLayer(tileUrl(), { maxZoom: 18, minZoom: 10, bounds: KIROV_BOUNDS }).addTo(map) : null;
 
   const cluster = L.markerClusterGroup({
     showCoverageOnHover: false, maxClusterRadius: 50, spiderfyOnMaxZoom: true, chunkedLoading: true,
@@ -183,7 +200,10 @@ export async function createMapController(el: HTMLElement, opts: MapOptions = {}
     },
     setView(center, zoom) { map.setView(center as unknown as Leaflet.LatLngExpression, zoom); },
     invalidateSize() { map.invalidateSize(); },
-    refreshTheme() { drawRoutes(); },
+    refreshTheme() {
+      if (tilesLayer && !import.meta.env.VITE_TILE_URL) tilesLayer.setUrl(tileUrl());
+      drawRoutes();
+    },
     destroy() { emitViewport.cancel(); map.remove(); markers.clear(); },
   };
 }

@@ -22,6 +22,8 @@ export interface MapViewProps {
   cursor?: LatLng | null;
   segment?: readonly LatLng[] | null;
   onTrackHover?: (latlng: LatLng | null) => void;
+  /** Начальный масштаб (по умолчанию — область Киров + ~20 км) */
+  zoom?: number;
   class?: string;
   label?: string;
 }
@@ -36,7 +38,7 @@ export const MapView: Component<MapViewProps> = (props) => {
   onMount(async () => {
     try {
       const { createMapController } = await import("./MapController");
-      const c = await createMapController(el, { onSelect: props.onSelect, onHover: props.onHover, onViewport: props.onViewport, onTrackHover: props.onTrackHover });
+      const c = await createMapController(el, { onSelect: props.onSelect, onHover: props.onHover, onViewport: props.onViewport, onTrackHover: props.onTrackHover, zoom: props.zoom });
       setCtrl(c);
       const ro = new ResizeObserver(() => c.invalidateSize());   // переключение вкладок «Список/Карта», сворачивание панелей
       ro.observe(el);

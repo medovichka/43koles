@@ -20,6 +20,9 @@ import { daysInMonth, humanRuDate, isDstDay, maskRuDate, maskRuTime, parseRuDate
 const MONTHS_NOM = ["Январь", "Февраль", "Март", "Апрель", "Май", "Июнь", "Июль", "Август", "Сентябрь", "Октябрь", "Ноябрь", "Декабрь"];
 const WEEKDAYS = ["Пн", "Вт", "Ср", "Чт", "Пт", "Сб", "Вс"];
 const pad = (n: number) => String(n).padStart(2, "0");
+/** Две независимые шкалы вокруг выбранного времени: часы (+/-2 ч, минуты сохраняются) и минуты (+/-10). */
+const HOUR_OFFSETS = [-2, -1, 0, 1, 2] as const;
+const MINUTE_OFFSETS = [-10, -5, 0, 5, 10] as const;
 
 /** Локальная «сегодняшняя» дата в формате YYYY-MM-DD (для быстрых кнопок пикера). */
 export function todayIso(now = new Date()): string {
@@ -111,14 +114,16 @@ export const DatePicker: Component<DatePickerProps> = (props) => {
   const choose = (iso: string) => setDate(iso);
   const quick = (daysAhead: number) => { const iso = addDaysIso(today, daysAhead); setDate(iso); const [y, m] = iso.split("-").map(Number) as [number, number]; setView({ year: y, month: m }); };
 
-  const timeSuggestions = createMemo(() => {
-    const typed = parseRuTime(time());
-    const base = typed ? Number(typed.slice(0, 2)) : 10;
-    const out = new Set<string>();
-    for (const h of [base, base + 1, base + 2]) if (h <= 23) out.add(`${pad(h)}:00`);
-    out.add("09:00"); out.add("10:00"); out.add("12:00"); out.add("15:00"); out.add("18:00");
-    return [...out].slice(0, 6);
+  const currentHM = createMemo(() => {
+    const parsed = parseRuTime(time()) ?? "10:00";
+    const [h, m] = parsed.split(":").map(Number) as [number, number];
+    return { hour: h, minute: m };
   });
+  const hourScale = createMemo(() => HOUR_OFFSETS.map((d) => (currentHM().hour + d + 24) % 24));
+  const minuteScale = createMemo(() => MINUTE_OFFSETS.map((d) => (currentHM().minute + d + 60) % 60));
+  const setHourOnly = (h: number) => setTime(`${pad(h)}:${pad(currentHM().minute)}`);
+  // Минуты меняются по модулю 60 без переключения часа
+  const setMinuteOnly = (m: number) => setTime(`${pad(currentHM().hour)}:${pad(m)}`);
 
   const onKey = (e: KeyboardEvent) => {
     const step: Record<string, number> = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -7, ArrowDown: 7 };
@@ -197,10 +202,29 @@ export const DatePicker: Component<DatePickerProps> = (props) => {
                 onInput={(e) => setTime(maskRuTime(e.currentTarget.value))}
                 onBlur={() => setTime(parseRuTime(time()) ?? "10:00")} />
             </div>
-            <div class="grid grid-cols-4 gap-1">
-              <For each={timeSuggestions()}>
-                {(t) => <button type="button" onClick={() => setTime(t)} class={cn("h-9 rounded-md text-xs tabular-nums", time() === t ? "bg-accent font-semibold text-accent-fg" : "bg-surface text-muted hover:text-fg")}>{t}</button>}
-              </For>
+            <div class="flex flex-col gap-1">
+              <span class="text-[11px] text-muted">Часы</span>
+              <div class="grid grid-cols-5 gap-1" role="group" aria-label="Выбор часа">
+                <For each={hourScale()}>
+                  {(h, idx) => (
+                    <button type="button" aria-pressed={idx() === 2} onClick={() => setHourOnly(h)}
+                      class={cn("h-9 rounded-md text-xs tabular-nums", idx() === 2 ? "bg-accent font-semibold text-accent-fg" : "bg-surface text-muted hover:text-fg")}>
+                      {pad(h)}
+                    </button>
+                  )}
+                </For>
+              </div>
+              <span class="mt-1 text-[11px] text-muted">Минуты</span>
+              <div class="grid grid-cols-5 gap-1" role="group" aria-label="Выбор минут">
+                <For each={minuteScale()}>
+                  {(m, idx) => (
+                    <button type="button" aria-pressed={idx() === 2} onClick={() => setMinuteOnly(m)}
+                      class={cn("h-9 rounded-md text-xs tabular-nums", idx() === 2 ? "bg-accent font-semibold text-accent-fg" : "bg-surface text-muted hover:text-fg")}>
+                      :{pad(m)}
+                    </button>
+                  )}
+                </For>
+              </div>
             </div>
           </div>
           <p class="text-xs text-muted">{date() && parseRuDate(date()) ? humanRuDate(date(), time()) ?? "Выберите дату" : "Выберите дату в календаре"}</p>

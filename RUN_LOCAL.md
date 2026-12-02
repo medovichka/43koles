@@ -13,6 +13,37 @@
 | `scripts/local-pg-init.sh` | локальный кластер PostgreSQL+PostGIS без системного сервиса |
 | `scripts/local-pg-init.sql` | роль `kolesa`/пароль `kolesa`, БД, расширения |
 
+## Используемые данные и библиотеки
+
+Атрибуции живут здесь, а не в интерфейсе (футер/панель погоды их больше не показывают):
+
+- Данные погоды и модель рельефа (fallback): [Open-Meteo.com](https://open-meteo.com/) (лицензия CC BY 4.0)
+- Картографические данные: © участники OpenStreetMap (ODbL)
+- Маршрутизация и профили высот: Valhalla
+- Карты и графики в интерфейсе: Leaflet, Leaflet.markercluster, uPlot
+
+### Self-hosted тайлы карты
+
+Публичные тайлы OSM/Carto не используются: стандартный стиль рисует `landuse=military` / `military=*`.
+Тайлы области «Киров + ~20 км» собираются из `data/valhalla/kirov.osm.pbf` скриптом
+`scripts/build-tiles.sh` (osmium `tags-filter --invert-match nwr/military …` + tilemaker) в
+`data/tiles/kirov.mbtiles` и раздаются контейнером `tiles` (tileserver-gl, конфиг
+`data/tiles/config.json`, стили `kirov-light` / `kirov-dark`). Caddy проксирует `/tiles/*` → `tiles:8080`.
+Переопределить адрес тайлов можно через `VITE_TILE_URL`.
+
+### Быстрая смена аккаунтов
+
+До 5 вошедших аккаунтов хранятся в браузере как HttpOnly-cookie `kolesa_sessions` (карта
+`{user_id: refresh_token}`); JS токены не видит, пароли не сохраняются. Список и переключение —
+`GET /api/v1/auth/accounts` и `POST /api/v1/auth/switch` (ротация refresh-токена + CSRF),
+в интерфейсе — меню пользователя → «Сменить аккаунт» / «Добавить аккаунт».
+
+### Высоты маршрутов
+
+Valhalla в `docker-compose.yml` запускается с `build_elevation: "True"` (SRTM/DEM). Если высоты
+недоступны, бэкенд берёт их из Open-Meteo Elevation API (`/v1/elevation`) — набор высоты и
+`grades_100m` считаются в обоих случаях.
+
 ## 1. Один раз: сервер БД и PostGIS
 
 ```bash

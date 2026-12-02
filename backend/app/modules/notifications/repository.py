@@ -63,11 +63,15 @@ class NotificationRepository:
                 VALUES (:id, :user_id, :channel, :type, CAST(:payload AS jsonb), :dedup, :next_at) ON CONFLICT (dedup_key) DO NOTHING"""),
                 [{**r, "payload": json.dumps(r["payload"], ensure_ascii=False, default=str)} for r in rows])
 
-    async def insert_in_app(self, rows: list[dict[str, Any]]) -> None:
-        if rows:
-            await self.session.execute(text("""
-                INSERT INTO in_app_notifications (id, user_id, type, title, body, link_url, dedup_key)
-                VALUES (:id, :user_id, :type, :title, :body, :link, :dedup) ON CONFLICT (dedup_key) DO NOTHING"""), rows)
+    async def insert_in_app(self, rows: list[dict[str, Any]]) -> set[uuid.UUID]:
+        """Возвращает получателей, которым уведомление действительно записано (дубликаты по dedup_key пропущены)."""
+        if not rows:
+            return set()
+        res = await self.session.execute(text("""
+            INSERT INTO in_app_notifications (id, user_id, type, title, body, link_url, dedup_key)
+            VALUES (:id, :user_id, :type, :title, :body, :link, :dedup) ON CONFLICT (dedup_key) DO NOTHING
+            RETURNING user_id"""), rows)
+        return {r[0] for r in res.all()}
 
     async def claim_batch(self, limit: int) -> list[dict[str, Any]]:
         rows = await self.session.execute(text("""

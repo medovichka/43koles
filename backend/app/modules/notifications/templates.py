@@ -67,4 +67,7 @@ def render(type_: str, payload: dict[str, Any]) -> Rendered:
         link = f"/events/{slug}?tab=results"
     if type_ in ("organizer_application_result",):
         link = "/organizer"
+    # Отклонение/снятие с публикации: организатор должен попасть в редактор своего события, а не на публичную страницу.
+    if type_ == "moderation_result" and payload.get("decision") in ("reject", "unpublish") and payload.get("event_id"):
+        link = f"/organizer/events/{payload['event_id']}"
     return Rendered(title_t, body, link)

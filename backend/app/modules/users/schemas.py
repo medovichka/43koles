@@ -9,6 +9,7 @@ from pydantic import BaseModel, ConfigDict, EmailStr, Field, StringConstraints
 Name = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=100)]
 OptName = Annotated[str, StringConstraints(strip_whitespace=True, max_length=100)]
 Gender = Literal["m", "f"]
+Role = Literal["athlete", "organizer", "admin"]
 
 
 class UserOut(BaseModel):
@@ -21,7 +22,7 @@ class UserOut(BaseModel):
     city: str | None = None
     birth_year: int | None = None
     gender: Gender | None = None
-    role: str
+    role: Role
     email_verified: bool
     vk_linked: bool
     avatar_url: str | None = None
@@ -51,9 +52,26 @@ class AdminUserOut(UserOut):
     deleted_at: datetime | None = None
 
 
+# Роли, которые администратор может назначать из веб-интерфейса: администраторов создают только из CLI,
+# поэтому роль admin недоступна ни при создании, ни при смене роли через API.
+AssignableRole = Literal["athlete", "organizer"]
+
+
+class AdminUserCreate(BaseModel):
+    """Создание аккаунта администратором: по умолчанию организатор."""
+    model_config = ConfigDict(extra="forbid")
+    email: EmailStr
+    password: str = Field(min_length=1, max_length=128)
+    last_name: Name
+    first_name: Name
+    middle_name: OptName | None = None
+    city: OptName | None = None
+    role: AssignableRole = "organizer"
+
+
 class AdminUserUpdate(BaseModel):
     model_config = ConfigDict(extra="forbid")
-    role: Literal["athlete", "organizer", "admin"] | None = None
+    role: AssignableRole | None = None   # роль admin из API назначать нельзя
     blocked: bool | None = None
 
 

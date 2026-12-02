@@ -11,6 +11,8 @@ import httpx
 log = logging.getLogger(__name__)
 HOURLY_VARS = "temperature_2m,precipitation,precipitation_probability,wind_speed_10m,wind_gusts_10m,wind_direction_10m,weather_code"
 MODEL_NAME = "open-meteo/best_match"
+ELEVATION_URL = "https://api.open-meteo.com/v1/elevation"
+MAX_ELEVATION_BATCH = 100
 MAX_LOCATIONS_PER_REQUEST = 10
 
 
@@ -86,6 +88,26 @@ class OpenMeteoClient:
             if len(parsed) != len(chunk):
                 raise WeatherUnavailable("open-meteo: число ответов не совпадает с числом точек")
             out.extend(parsed)
+        return out
+
+    async def fetch_elevation(self, coords: list[tuple[float, float]]) -> list[float | None]:
+        """Высоты по координатам [lat, lon] (fallback, если Valhalla не отдаёт SRTM). Пакетами по 100 точек."""
+        out: list[float | None] = []
+        for i in range(0, len(coords), MAX_ELEVATION_BATCH):
+            chunk = coords[i: i + MAX_ELEVATION_BATCH]
+            params = {
+                "latitude": ",".join(f"{lat:.5f}" for lat, _ in chunk),
+                "longitude": ",".join(f"{lon:.5f}" for _, lon in chunk),
+            }
+            try:
+                resp = await self._client.get(ELEVATION_URL, params=params, timeout=max(self.timeout, 5.0))
+                resp.raise_for_status()
+                vals = (resp.json() or {}).get("elevation") or []
+            except (httpx.HTTPError, OSError, ValueError) as exc:
+                raise WeatherUnavailable(f"open-meteo elevation: {type(exc).__name__}") from exc
+            if len(vals) != len(chunk):
+                raise WeatherUnavailable("open-meteo elevation: mismatched length")
+            out.extend(None if v is None else float(v) for v in vals)
         return out
 
     async def aclose(self) -> None:

@@ -80,14 +80,15 @@ export const EventCardView: Component<EventCardViewProps> = (props) => {
         props.highlighted ? "border-accent ring-2 ring-accent/40" : "border-border hover:border-border-strong")}
       onMouseEnter={() => props.onHover?.(e().id)} onMouseLeave={() => props.onHover?.(null)} onFocusIn={() => props.onHover?.(e().id)} onFocusOut={() => props.onHover?.(null)}>
       <Show when={!props.compact}>
-        <div class="relative aspect-video w-full shrink-0 overflow-hidden bg-surface-2 sm:aspect-auto sm:w-48 md:w-56">
-          <Show when={e().cover_url} fallback={<div class={cn("flex h-full min-h-[96px] items-center justify-center", disciplineText(e().discipline.code))}><Icon name={disciplineIcon(e().discipline.code)} size={44} class="opacity-60" /></div>}>
+        {/* sm:self-stretch — обложка тянется по высоте карточки, а не задаёт её (иначе кнопка «На карте» вылезала за карточку) */}
+        <div class="relative aspect-video w-full shrink-0 overflow-hidden bg-surface-2 sm:aspect-auto sm:min-h-[168px] sm:w-48 sm:self-stretch md:w-56">
+          <Show when={e().cover_url} fallback={<div class={cn("flex h-full min-h-[140px] w-full items-center justify-center sm:absolute sm:inset-0", disciplineText(e().discipline.code))}><Icon name={disciplineIcon(e().discipline.code)} size={44} class="opacity-60" /></div>}>
             {/* Ниже первого экрана — lazy; fetchpriority не ставим: у обложек ленты нет LCP-приоритета */}
-            <img src={e().cover_url!} alt="" loading="lazy" decoding="async" width="448" height="252" class="h-full w-full object-cover" />
+            <img src={e().cover_url!} alt="" loading="lazy" decoding="async" width="448" height="252" class="block h-full w-full object-cover sm:absolute sm:inset-0" />
           </Show>
           <Show when={props.onShowOnMap}>
             <button type="button" onClick={() => props.onShowOnMap?.()} aria-label={`Показать старт «${e().title}» на карте`}
-              class="absolute bottom-2 left-2 inline-flex min-h-9 items-center gap-1.5 rounded-full border border-border-strong bg-bg/85 px-3 text-xs font-medium text-fg backdrop-blur hover:bg-surface-2">
+              class="absolute bottom-2 left-2 z-10 inline-flex min-h-9 items-center gap-1.5 rounded-full border border-border-strong bg-bg/85 px-3 text-xs font-medium text-fg backdrop-blur hover:bg-surface-2">
               <Icon name="map-pin" size={14} />На карте
             </button>
           </Show>
@@ -127,10 +128,10 @@ export const EventCardView: Component<EventCardViewProps> = (props) => {
           <Show when={e().protocol_status === "pending"}><Badge icon="clock">Протокол ожидается</Badge></Show>
         </div>
       </div>
-      {/* Обёртка статична, чтобы поднятая кнопка позиционировалась относительно карточки, а не обёртки */}
+      {/* z-index — только на самой кнопке (контейнер статичен: absolute-кнопка позиционируется от карточки) */}
       <div class="static sm:p-2">
         <IconButton icon="heart" label={e().is_favorite ? "Убрать из избранного" : "Добавить в избранное"} pressed={e().is_favorite} onClick={toggleFav}
-          class={cn("absolute right-2 top-2 bg-bg/70 backdrop-blur sm:static sm:bg-transparent", e().is_favorite && "text-danger")} />
+          class={cn("absolute right-2 top-2 z-10 bg-bg/70 backdrop-blur sm:relative sm:right-auto sm:top-auto sm:bg-transparent", e().is_favorite && "text-danger [&_svg]:fill-current")} />
       </div>
     </article>
   );

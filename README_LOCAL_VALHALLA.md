@@ -38,6 +38,31 @@ rm -rf data/valhalla/valhalla_tiles data/valhalla/valhalla_tiles.tar \
 ./scripts/valhalla-up.sh
 ```
 
+## Битые высоты: «Corrupt elevation data: …/*.hgt»
+
+В логах Valhalla `Corrupt elevation data: /custom_files/elevation_data/…hgt` означает обрезанный/повреждённый
+SRTM-файл: Valhalla кэширует его и падает при чтении, `/height` не работает, набор высоты = 0. Починка:
+
+```bash
+./scripts/valhalla-fix-elevation.sh --dry-run   # только показать битые файлы
+./scripts/valhalla-fix-elevation.sh             # удалить их и пересобрать (высоты скачаются заново)
+```
+
+Даже если высоты так и не поднимутся, бэкенд считает их через Open-Meteo Elevation API (fallback),
+поэтому набор высоты и `grades_100m` в маршрутах останутся корректными.
+
+## Создание организатора
+
+```bash
+# из хоста
+docker compose exec api python cli.py create-organizer --email org@example.ru --password 'StrongPassword123!'
+# локально (без Docker)
+backend/.venv/bin/python backend/cli.py create-organizer --email org@example.ru --password 'StrongPassword123!'
+```
+
+То же самое можно сделать в админке: «Модерация → Пользователи → Создать организатора / участника».
+Роль `admin` через веб-интерфейс не назначается (только `cli.py create-admin`).
+
 ## Требования
 
 - `podman` (rootless работает из коробки): `sudo pacman -S podman`

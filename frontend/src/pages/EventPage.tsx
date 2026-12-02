@@ -73,8 +73,8 @@ export default function EventPage() {
         <div class="mx-auto flex max-w-6xl flex-col gap-4 px-4 py-8"><Skeleton class="h-56 w-full" /><Skeleton class="h-9 w-2/3" /><Skeleton lines={4} /></div>
       </Match>
       <Match when={q.data}>
-        {(() => {
-          const e = () => q.data!;
+        {(data) => {
+          const e = () => data();
           const items = createMemo(() => [
             { value: "overview", label: "Описание", icon: "file-text" as const },
             { value: "route", label: "Маршрут", icon: "map" as const, hidden: !hasRoute() },
@@ -85,7 +85,10 @@ export default function EventPage() {
             <article class="mx-auto w-full max-w-6xl px-4 py-5">
               {/* Обложка — вероятный LCP при прямом переходе: высокий приоритет и без lazy-загрузки */}
               <Show when={e().cover_url}>
-                <img src={e().cover_url!} alt="" width="1600" height="900" fetchpriority="high" decoding="async" class="mb-5 aspect-[16/7] w-full rounded-2xl border border-border object-cover" />
+                {/* Обложки загружаются 1600×900 (16:9): aspect-video не обрезает картинку */}
+                <div class="mb-5 aspect-video w-full overflow-hidden rounded-2xl border border-border bg-surface-2">
+                  <img src={e().cover_url!} alt="" width="1600" height="900" fetchpriority="high" decoding="async" class="block h-full w-full object-cover" />
+                </div>
               </Show>
               <nav aria-label="Хлебные крошки" class="mb-3 text-sm text-muted"><A href="/">Календарь</A> <span aria-hidden="true">/</span> <span>{e().title}</span></nav>
               <header class="flex flex-col gap-3">
@@ -150,7 +153,7 @@ export default function EventPage() {
               </div>
             </article>
           );
-        })()}
+        }}
       </Match>
     </Switch>
   );

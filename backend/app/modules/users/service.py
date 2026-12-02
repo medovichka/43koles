@@ -14,13 +14,13 @@ from app.core.cache import Cache
 from app.core.config import Settings
 from app.core.errors import AppError, not_found
 from app.core.pagination import decode_cursor, encode_cursor
-from app.core.security import verify_password
+from app.core.security import hash_password, validate_password_strength, verify_password
 from app.core.text import utcnow
 from app.modules.files.service import FileService
 from app.modules.users.models import User
 from app.modules.users.repository import UserRepository
 from app.modules.users.schemas import (
-    AdminUserOut, StatsDiscipline, StatsMonth, StatsOut, StatsTotals, StatsYear, UserOut,
+    AdminUserCreate, AdminUserOut, StatsDiscipline, StatsMonth, StatsOut, StatsTotals, StatsYear, UserOut,
 )
 
 log = logging.getLogger(__name__)
@@ -179,11 +179,42 @@ class UsersService:
         next_cursor = encode_cursor([rows[-1]["created_at"].isoformat(), str(rows[-1]["id"])]) if has_more and rows else None
         return items, next_cursor, has_more
 
+    async def admin_create(self, actor_id: uuid.UUID, data: AdminUserCreate, ip: str | None) -> AdminUserOut:
+        """Создание участника/организатора из админки. Роль admin назначается только через CLI."""
+        email = str(data.email).strip().lower()
+        validate_password_strength(data.password, email=email, names=(data.last_name, data.first_name))
+        if await self.repo.get_by_email(email):
+            raise AppError("email_already_exists", "Пользователь с таким e-mail уже зарегистрирован")
+        user = User(
+            email=email,
+            password_hash=await hash_password(data.password),
+            last_name=data.last_name,
+            first_name=data.first_name,
+            middle_name=(data.middle_name or "").strip() or None,
+            city=(data.city or "").strip() or None,
+            role=data.role,
+            email_verified_at=utcnow(),
+            pd_consent_at=utcnow(),
+            profile_public=False,
+            token_version=0,
+        )
+        await self.repo.add(user)
+        await write_audit(
+            self.session, actor_id=actor_id, action="user.created_by_admin", entity_type="user",
+            entity_id=user.id, data={"role": data.role}, ip=ip,
+        )
+        await self.session.commit()
+        return await self._out(user, admin=True)  # type: ignore[return-value]
+
     async def admin_update(self, actor_id: uuid.UUID, user_id: uuid.UUID, *, role: str | None, blocked: bool | None,
                            ip: str | None) -> AdminUserOut:
         user = await self.repo.get(user_id, for_update=True)
         if user is None or user.deleted_at is not None:
             raise not_found("Пользователь")
+        if role is not None and role not in ("athlete", "organizer"):
+            raise AppError("forbidden", "Назначать роль администратора через веб-интерфейс запрещено")
+        if user.role == "admin":
+            raise AppError("forbidden", "Учётную запись администратора нельзя менять через веб-интерфейс")
         if user_id == actor_id and (role not in (None, "admin") or blocked):
             raise AppError("forbidden", "Нельзя заблокировать или понизить самого себя")
         changed = False

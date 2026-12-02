@@ -2,7 +2,7 @@ import { For, Show, createEffect, createMemo, createSignal } from "solid-js";
 import { useNavigate, useParams, useSearchParams } from "@solidjs/router";
 import { createQuery, useQueryClient } from "@tanstack/solid-query";
 import { usePageTitle } from "../app/title";
-import { api } from "../shared/api/session";
+import { api, downloadAuthFile } from "../shared/api/session";
 import { qk } from "../shared/api/keys";
 import type {
   Collaborator, OrganizerEventOut, OrganizerRegistrationItem, Page, RegistrationMode, RegistrationStatus, ResultsPreviewOut, ResultsCommitOut, RouteListItem,
@@ -540,7 +540,8 @@ export default function OrganizerEventPage() {
                     <Chip selected={regStatus() === "confirmed"} onToggle={() => setRegStatus("confirmed")}>Подтверждённые</Chip>
                     <Chip selected={regStatus() === "waitlist"} onToggle={() => setRegStatus("waitlist")}>Лист ожидания</Chip>
                   </div>
-                  <ButtonLink href={`/api/v1/organizer/events/${params.id}/registrations.csv`} external variant="secondary" size="sm" icon="download">Экспорт CSV</ButtonLink>
+                  <Button variant="secondary" size="sm" icon="download"
+                    onClick={() => void downloadAuthFile(`/api/v1/organizer/events/${params.id}/registrations.csv`, `registrations-${params.id}.csv`).catch((e) => toast.error(e instanceof Error ? e.message : "Ошибка скачивания"))}>Экспорт CSV</Button>
                 </div>
                 <Show when={!regsQ.isPending} fallback={<Skeleton lines={5} />}>
                   <DataTable caption="Заявки участников" rows={regsQ.data?.items ?? []} rowKey={(r) => r.id} columns={regCols}

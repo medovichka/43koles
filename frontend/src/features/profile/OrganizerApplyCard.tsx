@@ -1,5 +1,5 @@
 import { Show, createSignal } from "solid-js";
-import { api, hasRole } from "../../shared/api/session";
+import { api, user } from "../../shared/api/session";
 import { ApiError } from "../../shared/api/client";
 import { Button } from "../../shared/ui/button";
 import { Card } from "../../shared/ui/display";
@@ -29,8 +29,9 @@ export function OrganizerApplyCard() {
     } finally { setBusy(false); }
   };
 
+  // Заявка — только участнику (athlete): admin и organizer её не подают
   return (
-    <Show when={!hasRole("organizer")}>
+    <Show when={user()?.role === "athlete"}>
       <Card class="flex flex-wrap items-center gap-4 border-accent/40 bg-accent-soft">
         <div class="min-w-0 flex-1"><h2 class="text-lg">Хотите проводить свои события?</h2><p class="text-sm text-muted">Станьте организатором: публикуйте старты, стройте маршруты, принимайте заявки и публикуйте протоколы.</p></div>
         <Show when={!sent()} fallback={<span class="text-sm font-medium text-accent">Заявка на рассмотрении</span>}><Button onClick={() => setOpen(true)} icon="flag">Подать заявку</Button></Show>

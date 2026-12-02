@@ -1,10 +1,11 @@
 from __future__ import annotations
 
 from typing import Annotated
+from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, EmailStr, Field, StringConstraints
 
-from app.modules.users.schemas import Gender, Name, OptName, UserOut
+from app.modules.users.schemas import Gender, Name, OptName, Role, UserOut
 
 Password = Annotated[str, Field(min_length=1, max_length=128)]  # сложность проверяет validate_password_strength
 Token = Annotated[str, StringConstraints(strip_whitespace=True, min_length=16, max_length=256)]
@@ -33,6 +34,22 @@ class SessionOut(BaseModel):
     token_type: str = "bearer"
     expires_in: int
     user: UserOut
+
+
+class SavedAccountOut(BaseModel):
+    """Аккаунт, сохранённый в этом браузере для быстрого переключения (токены — только в HttpOnly-cookie)."""
+    id: UUID
+    email: EmailStr
+    last_name: str
+    first_name: str
+    role: Role
+    avatar_url: str | None = None
+    active: bool = False
+
+
+class SwitchAccountIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    user_id: UUID
 
 
 class TokenIn(BaseModel):

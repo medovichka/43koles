@@ -19,6 +19,13 @@
 	@internal path /healthz /readyz /metrics
 	respond @internal 404
 
+	# SSE уведомлений: без буферизации, иначе события приходят пачками и с задержкой.
+	handle /api/v1/users/me/notifications/stream {
+		reverse_proxy api:8000 {
+			flush_interval -1
+		}
+	}
+
 	handle /api/* {
 		reverse_proxy api:8000
 	}
@@ -38,10 +45,10 @@
 		file_server
 	}
 
+	# Self-hosted тайлы (tileserver-gl, контейнер «tiles»): стили собраны из PBF без военных объектов.
 	handle_path /tiles/* {
-		root * /var/lib/kolesa/tiles
+		reverse_proxy tiles:8080
 		header Cache-Control "public, max-age=86400"
-		file_server
 	}
 
 	# SPA: любой маршрут отдаёт index.html, роутер SolidJS разбирается сам.

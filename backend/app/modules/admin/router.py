@@ -23,7 +23,7 @@ from app.modules.events.router import get_events_service
 from app.modules.events.schemas import OrganizerEventListItem
 from app.modules.events.service import EventsService
 from app.modules.users.router import get_users_service
-from app.modules.users.schemas import AdminUserOut, AdminUserUpdate
+from app.modules.users.schemas import AdminUserCreate, AdminUserOut, AdminUserUpdate
 from app.modules.users.service import UsersService
 
 router = APIRouter(prefix="/admin", tags=["admin"])
@@ -120,6 +120,13 @@ async def admin_users(
 ) -> Page[AdminUserOut]:
     items, nxt, more = await users.admin_list(q=q, role=role, blocked=blocked, cursor=cursor, limit=clamp_limit(limit))
     return Page[AdminUserOut](items=items, next_cursor=nxt, has_more=more)
+
+
+@router.post("/users", status_code=201, response_model=AdminUserOut, summary="Создать участника или организатора")
+async def admin_create_user(
+    body: AdminUserCreate, request: Request, admin: AdminUser, users: UsersSvc,
+) -> AdminUserOut:
+    return await users.admin_create(admin.id, body, client_ip(request))
 
 
 @router.patch("/users/{user_id}", response_model=AdminUserOut, summary="Смена роли и блокировка пользователя")

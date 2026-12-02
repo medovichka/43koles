@@ -18,5 +18,12 @@ frontend/src/shared/api/schema.d.ts
 .env
 backend/.env
 frontend/.env.local
-data/
+# Локальные данные (граф Valhalla, OSM-PBF, тайлы). Конфиг tileserver-gl и стили — в git.
+data/*
+!data/tiles/
+data/tiles/*
+!data/tiles/config.json
+!data/tiles/styles/
+data/tiles/styles/*
+!data/tiles/styles/*.json
 *.log

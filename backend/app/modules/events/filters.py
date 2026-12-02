@@ -92,7 +92,16 @@ def build_where(f: EventFilters, now: datetime, user_id: uuid.UUID | None) -> tu
         where.append("e.organizer_id = :org")
         p["org"] = f.organizer_id
     if f.bbox:
-        where.append("e.start_point && ST_MakeEnvelope(:bb_w, :bb_s, :bb_e, :bb_n, 4326)")
+        # Событие на карте видно, если в кадр попадает точка старта ИЛИ линия маршрута: иначе
+        # при смещении камеры от маркера старта событие пропадало из ответа вместе с preview_routes.
+        where.append(
+            "(e.start_point && ST_MakeEnvelope(:bb_w, :bb_s, :bb_e, :bb_n, 4326) "
+            "OR EXISTS (SELECT 1 FROM event_distances d_bb "
+            "JOIN routes r_bb ON r_bb.id = d_bb.route_id "
+            "WHERE d_bb.event_id = e.id "
+            "AND r_bb.geometry && ST_MakeEnvelope(:bb_w, :bb_s, :bb_e, :bb_n, 4326) "
+            "AND ST_Intersects(r_bb.geometry, ST_MakeEnvelope(:bb_w, :bb_s, :bb_e, :bb_n, 4326))))"
+        )
         p.update(bb_w=f.bbox[0], bb_s=f.bbox[1], bb_e=f.bbox[2], bb_n=f.bbox[3])
     return where, p
 

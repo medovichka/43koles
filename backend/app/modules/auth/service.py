@@ -23,7 +23,7 @@ from app.integrations.email import SmtpMailer
 from app.modules.auth.mail import password_reset_message, verify_email_message
 from app.modules.auth.models import OneTimeToken, RefreshToken
 from app.modules.auth.repository import AuthRepository
-from app.modules.auth.schemas import RegisterIn, SessionOut, VkExchangeIn
+from app.modules.auth.schemas import RegisterIn, SavedAccountOut, SessionOut, VkExchangeIn
 from app.modules.users.models import User
 from app.modules.users.schemas import UserOut
 from app.modules.users.service import UsersService, get_auth_state, invalidate_auth_state
@@ -196,6 +196,47 @@ class AuthService:
         session = await self._issue_session(user, client, family_id=tok.family_id, replacing=tok)
         await self.session.commit()
         return session
+
+    async def list_saved_accounts(self, bag: dict[str, str], active_refresh: str | None) -> list[SavedAccountOut]:
+        """Аккаунты из cookie kolesa_sessions, у которых refresh-токен ещё живой.
+
+        Клиент не знает, чьи токены лежат в cookie (она HttpOnly), поэтому список собирается на сервере:
+        недействительные записи (отозваны, истекли, пользователь заблокирован/удалён) молча отбрасываются.
+        """
+        known: dict[str, str] = {}
+        for uid, token in bag.items():
+            try:
+                known[str(uuid.UUID(uid))] = token
+            except ValueError:
+                continue   # мусор в cookie — пропускаем
+        if not known:
+            return []
+        active_hash = sha256_hex(active_refresh) if active_refresh else None
+        hashes = {uid: sha256_hex(tok) for uid, tok in known.items()}
+        live = await self.repo.live_tokens(set(hashes.values()))   # {sha256(token): uid}
+        active_uid = live.get(active_hash) if active_hash else None
+        out: list[SavedAccountOut] = []
+        users = await self.user_repo.get_many([uuid.UUID(u) for u in hashes])
+        for uid, token_hash in hashes.items():
+            user = users.get(uuid.UUID(uid))
+            if user is None or user.deleted_at is not None or user.blocked_at is not None or token_hash not in live:
+                continue
+            out.append(SavedAccountOut(
+                id=user.id, email=user.email, last_name=user.last_name, first_name=user.first_name,
+                role=user.role, avatar_url=await self.users.files.url_by_id(user.avatar_file_id),  # type: ignore[arg-type]
+                active=active_uid == uid,
+            ))
+        out.sort(key=lambda a: (not a.active, a.last_name.lower(), a.first_name.lower()))
+        return out
+
+    async def drop_session_family(self, raw_refresh: str | None) -> None:
+        """Отозвать семью токенов битого сохранённого аккаунта (чтобы он не висел в списке переключения)."""
+        if not raw_refresh:
+            return
+        family = await self.repo.family_of(sha256_hex(raw_refresh))
+        if family is not None:
+            await self.repo.revoke_family(family, utcnow())
+            await self.session.commit()
 
     async def logout(self, user_id: uuid.UUID, raw_refresh: str | None, *, all_devices: bool) -> None:
         now = utcnow()

@@ -10,6 +10,7 @@ from app.core.metrics import ROUTING_CACHE
 from app.geo.analysis import analyze_track, height_sample_indices
 from app.geo.gpx import TrackPoint
 from app.geo.simplify import douglas_peucker
+from app.integrations.open_meteo import WeatherUnavailable, get_weather_provider
 from app.integrations.valhalla import PEDESTRIAN_PROFILE, PROFILES, RoutingEngine, RoutingUnavailable
 from app.modules.routing.logic import HEIGHT_POINTS, MAX_WAYPOINTS, cache_key, check_bounds
 from app.modules.routing.schemas import (
@@ -35,9 +36,10 @@ class RoutingService:
         check_bounds(pts, self.settings.routing_bbox)
         key = cache_key(pts, req.profile)
         hit = await self.cache.get_json(key)
-        if hit is not None:
+        if hit is not None and hit.get("elevation") is not None:
             ROUTING_CACHE.labels("hit").inc()
             return RouteResponse(**{**hit, "cached": True})
+        # Старые записи без высот (Valhalla без SRTM) не переиспользуем — пересчитываем с fallback
         ROUTING_CACHE.labels("miss").inc()
         try:
             result = await self.engine.route(pts, req.profile)
@@ -49,18 +51,26 @@ class RoutingService:
         return out
 
     async def _elevation(self, coords: list[tuple[float, float]]) -> ElevationBlock | None:
+        """Высоты: сначала Valhalla (SRTM), при ошибке/пустом ответе — Open-Meteo Elevation API."""
         points = [TrackPoint(lat, lon, None) for lat, lon in coords]
         idx = height_sample_indices(len(points), HEIGHT_POINTS)
+        sample = [coords[i] for i in idx]
+        heights: list[float | None] | None = None
         try:
-            heights = await self.engine.heights([coords[i] for i in idx])
+            heights = await self.engine.heights(sample)
         except RoutingUnavailable:
-            return None
+            heights = None
+        if not heights or all(h is None for h in heights):
+            try:
+                heights = await get_weather_provider().fetch_elevation(sample)
+            except (WeatherUnavailable, ValueError):
+                return None
         ext = [(i, h) for i, h in zip(idx, heights, strict=True) if h is not None]
         if not ext:
             return None
         a = await asyncio.to_thread(analyze_track, points, external_ele=ext)
         return ElevationBlock(ascent_m=a.ascent_m, descent_m=a.descent_m, ele_min_m=a.ele_min_m, ele_max_m=a.ele_max_m,
-                              max_grade_pct=a.max_grade_pct, profile=a.profile)
+                              max_grade_pct=a.max_grade_pct, profile=a.profile, grades_100m=a.grades_100m)
 
     async def match(self, req: MatchRequest) -> MatchResponse:
         coords = [(lat, lon) for lon, lat in req.coordinates]

@@ -22,6 +22,7 @@ from app.geo.analysis import TrackAnalysis, analyze_track, height_sample_indices
 from app.geo.gpx import GeoError, TrackPoint, clean_points, parse_gpx, to_gpx_xml
 from app.geo.locate import locate_on_track
 from app.geo.simplify import douglas_peucker
+from app.integrations.open_meteo import WeatherUnavailable, get_weather_provider
 from app.integrations.valhalla import RoutingEngine, RoutingUnavailable
 from app.modules.files.service import FileService
 from app.modules.routes import policies
@@ -49,12 +50,20 @@ class RoutesService:
         if not needs_external_elevation(points):
             return None
         idx = height_sample_indices(len(points))
+        sample = [(points[i].lat, points[i].lon) for i in idx]
+        heights: list[float | None] | None = None
         try:
-            heights = await self.engine.heights([(points[i].lat, points[i].lon) for i in idx])
+            heights = await self.engine.heights(sample)
         except RoutingUnavailable as exc:
             log.warning("elevation_unavailable", extra={"error": str(exc)})
-            warnings.append("elevation_unavailable")
-            return None
+        if not heights or all(h is None for h in heights):
+            # Valhalla без SRTM (build_elevation не включён) — резервный источник высот
+            try:
+                heights = await get_weather_provider().fetch_elevation(sample)
+            except (WeatherUnavailable, ValueError) as exc:
+                log.warning("elevation_fallback_unavailable", extra={"error": str(exc)})
+                warnings.append("elevation_unavailable")
+                return None
         return [(i, h) for i, h in zip(idx, heights, strict=True) if h is not None]
 
     async def _surface(self, points: list[TrackPoint], profile: str, warnings: list[str]) -> dict[str, float] | None:

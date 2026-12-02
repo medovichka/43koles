@@ -20,6 +20,8 @@ export interface UserOut {
 }
 export interface AdminUserOut extends UserOut { blocked_at: string | null; deleted_at: string | null }
 export interface SessionOut { access_token: string; token_type: "bearer"; expires_in: number; user: UserOut }
+/** Аккаунт, сохранённый в этом браузере (список собирается сервером из HttpOnly-cookie). */
+export interface SavedAccount { id: string; email: string; last_name: string; first_name: string; role: Role; avatar_url: string | null; active: boolean }
 
 export interface Ref { code: string; title: string; color_token?: string | null; result_kind?: "ranked" | "pass_fail" | "participation" | null; supports_checkpoints?: boolean | null }
 export interface Dictionaries { disciplines: Ref[]; event_formats: Ref[] }
@@ -75,7 +77,7 @@ export interface ElevationOut { profile: Array<[number, number]>; grades_100m: n
 export interface RouteListItem { id: string; name: string; source: string; distance_km: number; ascent_m: number; previous_route_id: string | null; created_at: string; used_in_events: number }
 export interface GeoJsonRoute { type: "FeatureCollection"; features: Array<{ type: "Feature"; id: string; properties: Record<string, unknown>; geometry: { type: string; coordinates: unknown } }> }
 
-export interface RoutingElevation { ascent_m: number; descent_m: number; ele_min_m: number | null; ele_max_m: number | null; max_grade_pct: number | null; profile: Array<[number, number]> }
+export interface RoutingElevation { ascent_m: number; descent_m: number; ele_min_m: number | null; ele_max_m: number | null; max_grade_pct: number | null; profile: Array<[number, number]>; grades_100m?: number[] }
 export interface RoutingRouteOut { coordinates: Array<[number, number]>; distance_km: number; elevation: RoutingElevation | null; cached: boolean }
 export interface RoutingProfileOut { key: string; title: string; bicycle_type: string }
 export interface AcpWindow { distance_km: number; open_offset_min: number; close_offset_min: number; open_label: string; close_label: string }

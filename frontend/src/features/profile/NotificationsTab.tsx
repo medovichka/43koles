@@ -1,6 +1,8 @@
 import { For, Show, createSignal } from "solid-js";
 import { A } from "@solidjs/router";
-import { user } from "../../shared/api/session";
+import { useQueryClient } from "@tanstack/solid-query";
+import { api, user } from "../../shared/api/session";
+import { qk } from "../../shared/api/keys";
 import { formatDateTime } from "../../shared/lib/format";
 import { Button } from "../../shared/ui/button";
 import { Alert, Badge, Card, EmptyState, ErrorState, Skeleton } from "../../shared/ui/display";
@@ -11,12 +13,29 @@ import { useInbox, useVkLink } from "./api";
 export function NotificationsTab() {
   const inbox = useInbox();
   const vk = useVkLink();
+  const qc = useQueryClient();
+  const [marking, setMarking] = createSignal(false);
+  const unreadCount = () => (inbox.data?.items ?? []).filter((n) => !n.read_at).length;
+  const markAllRead = async () => {
+    setMarking(true);
+    try {
+      await api.post("/users/me/notifications/read", {});
+      void qc.invalidateQueries({ queryKey: qk.me.notifications });
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : "Не удалось отметить уведомления");
+    } finally { setMarking(false); }
+  };
   const [copied, setCopied] = createSignal(false);
   const copy = async (code: string) => { try { await navigator.clipboard.writeText(code); setCopied(true); toast.success("Код скопирован"); setTimeout(() => setCopied(false), 2000); } catch { toast.error("Не удалось скопировать"); } };
   return (
     <div class="grid gap-5 lg:grid-cols-[1fr_380px]">
       <section class="flex flex-col gap-3" aria-labelledby="inbox-h">
-        <h2 id="inbox-h" class="text-lg">Входящие</h2>
+        <div class="flex flex-wrap items-center gap-2">
+          <h2 id="inbox-h" class="text-lg">Входящие</h2>
+          <Show when={unreadCount() > 0}>
+            <Button size="sm" variant="ghost" class="ml-auto" loading={marking()} onClick={() => void markAllRead()}>Отметить все прочитанными</Button>
+          </Show>
+        </div>
         <Show when={!inbox.isError} fallback={<ErrorState error={inbox.error} onRetry={() => void inbox.refetch()} />}>
           <Show when={!inbox.isPending} fallback={<Skeleton lines={4} />}>
             <Show when={inbox.data?.items.length} fallback={<EmptyState icon="bell" title="Уведомлений пока нет" description="Здесь появятся подтверждения заявок, изменения событий и объявления организаторов." />}>

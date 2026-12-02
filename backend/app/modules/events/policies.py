@@ -1,6 +1,7 @@
 """Единый слой авторизации ресурсов «событие» (чистые функции; покрыты IDOR-тестами).
 
-Владение: organizer_id == user.id, либо запись в event_collaborators (co_organizer | timer), либо роль admin.
+Владение: organizer_id == user.id, либо запись в event_collaborators (co_organizer | timer).
+Admin — только модерация: чтение непубличных событий и заявок, без прав редактирования.
 """
 from __future__ import annotations
 
@@ -26,7 +27,9 @@ def capabilities(principal: Principal | None, organizer_id: UUID, collab_role: s
     if principal is None:
         return frozenset()
     if principal.is_admin:
-        return frozenset(Cap)
+        # Модерация: админ видит непубличные события и заявки, но не ведёт кабинет организатора
+        # (без EDIT / CREATE / MANAGE_*): правка и ведение событий — задача organizer.
+        return frozenset({Cap.VIEW_PRIVATE, Cap.VIEW_REGISTRATIONS})
     if principal.id == organizer_id:
         return frozenset(Cap)
     if collab_role == "co_organizer":

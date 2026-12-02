@@ -12,7 +12,7 @@ from app.core.cache import Cache
 from app.core.errors import AppError, not_found
 from app.core.ids import new_id
 from app.core.pagination import decode_cursor, encode_cursor
-from app.core.principal import Principal, role_at_least
+from app.core.principal import Principal
 from app.core.schemas import Page
 from app.modules.admin.repository import AdminRepository
 from app.modules.admin.schemas import (
@@ -33,8 +33,8 @@ class AdminService:
 
     # ── заявки пользователя ──
     async def submit_application(self, principal: Principal, motivation: str, ip: str | None) -> OrganizerApplicationOut:
-        if role_at_least(principal.role, "organizer"):
-            raise AppError("already_organizer", "У вас уже есть права организатора")
+        if principal.role != "athlete":
+            raise AppError("already_organizer", "Заявку может подать только участник (athlete)")
         if await self.repo.has_pending_application(principal.id):
             raise AppError("organizer_application_pending", "Заявка на статус организатора уже подана")
         app_id = new_id()

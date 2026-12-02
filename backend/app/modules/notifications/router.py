@@ -1,12 +1,16 @@
 from __future__ import annotations
 
+import asyncio
 import hmac
+import json
 from typing import Annotated, Any
 
 from fastapi import APIRouter, BackgroundTasks, Depends, Request, Response
-from fastapi.responses import PlainTextResponse
+from fastapi.responses import PlainTextResponse, StreamingResponse
+from redis.asyncio import Redis
 
 from app.api_deps import CacheDep, CurrentUser, SessionDep, SettingsDep
+from app.core.cache import PREFIX
 from app.core.errors import AppError
 from app.core.pagination import clamp_limit
 from app.core.rate_limit import rate_limited
@@ -40,6 +44,41 @@ async def unread(user: CurrentUser, svc: Svc) -> UnreadOut:
 async def read(body: MarkReadIn, user: CurrentUser, svc: Svc) -> Response:
     await svc.mark_read(user.id, body.ids)
     return Response(status_code=204)
+
+
+@router.get("/notifications/stream", summary="Реал-тайм поток In-App уведомлений (SSE)")
+async def notifications_stream(request: Request, user: CurrentUser, settings: SettingsDep) -> StreamingResponse:
+    """SSE-канал: сигнал «есть новое уведомление» → клиент инвалидирует ленту.
+
+    Сессия БД здесь не удерживается: открыто только соединение с Valkey Pub/Sub (канал пользователя).
+    """
+
+    async def events():  # noqa: ANN202
+        client = Redis.from_url(settings.valkey_url, decode_responses=True, socket_timeout=None, health_check_interval=30)
+        pubsub = client.pubsub()
+        channel = f"{PREFIX}notif:{user.id}"
+        await pubsub.subscribe(channel)
+        try:
+            yield "event: ready\ndata: {}\n\n"
+            while not await request.is_disconnected():
+                try:
+                    msg = await asyncio.wait_for(pubsub.get_message(ignore_subscribe_messages=True, timeout=20.0), timeout=25.0)
+                    if msg and msg.get("type") == "message":
+                        yield f"event: notification\ndata: {json.dumps({'ok': True})}\n\n"
+                    else:
+                        yield ": ping\n\n"
+                except TimeoutError:
+                    yield ": ping\n\n"
+        finally:
+            await pubsub.unsubscribe(channel)
+            await pubsub.aclose()
+            await client.aclose()
+
+    return StreamingResponse(
+        events(),
+        media_type="text/event-stream",
+        headers={"Cache-Control": "no-cache", "Connection": "keep-alive", "X-Accel-Buffering": "no"},
+    )
 
 
 @router.get("/notification-settings", response_model=list[SettingItem], summary="Матрица каналов × типов")

@@ -30,6 +30,7 @@ class ElevationBlock(BaseModel):
     ele_max_m: int | None
     max_grade_pct: float | None
     profile: list[list[float]]
+    grades_100m: list[float] = Field(default_factory=list)
 
 
 class RouteResponse(BaseModel):

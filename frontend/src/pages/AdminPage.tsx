@@ -5,8 +5,11 @@ import { usePageTitle } from "../app/title";
 import { api } from "../shared/api/session";
 import { qk } from "../shared/api/keys";
 import type {
-  AdminUserOut, AuditLogOut, OrganizerApplicationAdminOut, OrganizerEventListItem, Page, Role,
+  AdminUserOut, AuditLogOut, OrganizerApplicationAdminOut, OrganizerEventListItem, Page,
 } from "../shared/api/types";
+
+/** Роли, назначаемые из веб-интерфейса: администраторов создают только через CLI (cli.py create-admin). */
+type AssignableRole = "athlete" | "organizer";
 import { formatDateTime } from "../shared/lib/format";
 import { Button, ButtonLink } from "../shared/ui/button";
 import { Badge, Card, EmptyState, ErrorState, Skeleton } from "../shared/ui/display";
@@ -75,7 +78,7 @@ export default function AdminPage() {
     } catch (err) { toast.error(err instanceof Error ? err.message : "Ошибка отклонения"); }
   };
 
-  const patchUser = async (id: string, body: { role?: Role; blocked?: boolean }) => {
+  const patchUser = async (id: string, body: { role?: AssignableRole; blocked?: boolean }) => {
     try {
       await api.patch(`/admin/users/${id}`, body);
       toast.success("Пользователь обновлён");
@@ -86,16 +89,52 @@ export default function AdminPage() {
   const userCols: Column<AdminUserOut>[] = [
     { key: "user", header: "Пользователь", cell: (u) => <div><b>{u.last_name} {u.first_name}</b><p class="text-xs text-muted">{u.email}</p></div> },
     { key: "role", header: "Роль", cell: (u) => (
-      <SelectField label="Роль" hideLabel value={u.role} onChange={(r) => void patchUser(u.id, { role: r as Role })}
-        options={[{ value: "athlete", label: "athlete" }, { value: "organizer", label: "organizer" }, { value: "admin", label: "admin" }]} />
+      // Аккаунты администраторов через веб-интерфейс не меняются: роль admin назначается только из CLI
+      u.role === "admin"
+        ? <Badge tone="accent">admin</Badge>
+        : <SelectField label="Роль" hideLabel value={u.role} onChange={(r) => void patchUser(u.id, { role: r as AssignableRole })}
+            options={[{ value: "athlete", label: "athlete" }, { value: "organizer", label: "organizer" }]} />
     ) },
     { key: "st", header: "Статус", cell: (u) => (u.blocked_at ? <Badge tone="danger">Заблокирован</Badge> : <Badge tone="success">Активен</Badge>) },
     { key: "act", header: "Блокировка", align: "right", cell: (u) => (
-      <Button size="sm" variant={u.blocked_at ? "secondary" : "danger"} onClick={() => void patchUser(u.id, { blocked: !u.blocked_at })}>
-        {u.blocked_at ? "Разблокировать" : "Заблокировать"}
-      </Button>
+      u.role === "admin" ? <span class="text-xs text-muted">—</span> : (
+        <Button size="sm" variant={u.blocked_at ? "secondary" : "danger"} onClick={() => void patchUser(u.id, { blocked: !u.blocked_at })}>
+          {u.blocked_at ? "Разблокировать" : "Заблокировать"}
+        </Button>
+      )
     ) },
   ];
+
+  // ── создание аккаунта (участник/организатор) ──
+  const [createOpen, setCreateOpen] = createSignal(false);
+  const [cEmail, setCEmail] = createSignal("");
+  const [cPass, setCPass] = createSignal("");
+  const [cLast, setCLast] = createSignal("");
+  const [cFirst, setCFirst] = createSignal("");
+  const [cCity, setCCity] = createSignal("");
+  const [cRole, setCRole] = createSignal<AssignableRole>("organizer");
+  const [cErr, setCErr] = createSignal<string | undefined>();
+  const [creating, setCreating] = createSignal(false);
+
+  const createUser = async (e: SubmitEvent) => {
+    e.preventDefault();
+    setCErr(undefined);
+    setCreating(true);
+    try {
+      await api.post("/admin/users", {
+        email: cEmail().trim(), password: cPass(), last_name: cLast().trim(), first_name: cFirst().trim(),
+        city: cCity().trim() || null, role: cRole(),
+      });
+      toast.success(cRole() === "organizer" ? "Организатор создан" : "Пользователь создан");
+      setCreateOpen(false);
+      setCEmail(""); setCPass(""); setCLast(""); setCFirst(""); setCCity(""); setCRole("organizer");
+      void qc.invalidateQueries({ queryKey: qk.admin.all });
+    } catch (err) {
+      setCErr(err instanceof Error ? err.message : "Ошибка создания");
+    } finally {
+      setCreating(false);
+    }
+  };
 
   const auditCols: Column<AuditLogOut>[] = [
     { key: "ts", header: "Время", cell: (a) => formatDateTime(a.created_at) },
@@ -165,7 +204,10 @@ export default function AdminPage() {
           ),
           users: () => (
             <div class="flex flex-col gap-4">
-              <TextField type="search" label="Поиск по имени или e-mail" class="max-w-sm" value={userSearch()} onInput={setUserSearch} />
+              <div class="flex flex-wrap items-end justify-between gap-3">
+                <TextField type="search" label="Поиск по имени или e-mail" class="w-full max-w-sm" value={userSearch()} onInput={setUserSearch} />
+                <Button variant="primary" icon="plus" onClick={() => setCreateOpen(true)}>Создать организатора / участника</Button>
+              </div>
               <Show when={!usersQ.isPending} fallback={<Skeleton lines={5} />}>
                 <DataTable caption="Пользователи" rows={usersQ.data?.items ?? []} rowKey={(u) => u.id} columns={userCols} empty={<EmptyState icon="users" title="Не найдено" />} />
               </Show>
@@ -181,6 +223,25 @@ export default function AdminPage() {
           ),
         }}
         fallback={() => <Skeleton lines={5} />} />
+
+      <Dialog open={createOpen()} onOpenChange={setCreateOpen} title="Создать аккаунт" size="sm"
+        description="Администратора можно создать только из CLI. Пользователь сразу с подтверждённым e-mail.">
+        <form class="flex flex-col gap-3" onSubmit={createUser} novalidate>
+          <SelectField label="Роль" value={cRole()} onChange={(v) => setCRole(v as AssignableRole)}
+            options={[{ value: "organizer", label: "Организатор (organizer)" }, { value: "athlete", label: "Участник (athlete)" }]} />
+          <TextField label="E-mail" type="email" required value={cEmail()} onInput={setCEmail} error={cErr()} />
+          <TextField label="Пароль" type="password" required autocomplete="new-password" hint="Не короче 10 символов." value={cPass()} onInput={setCPass} />
+          <div class="grid grid-cols-2 gap-3">
+            <TextField label="Фамилия" required value={cLast()} onInput={setCLast} />
+            <TextField label="Имя" required value={cFirst()} onInput={setCFirst} />
+          </div>
+          <TextField label="Город" value={cCity()} onInput={setCCity} />
+          <div class="mt-2 flex justify-end gap-2">
+            <Button variant="ghost" onClick={() => setCreateOpen(false)}>Отмена</Button>
+            <Button type="submit" variant="primary" loading={creating()}>Создать</Button>
+          </div>
+        </form>
+      </Dialog>
 
       <Dialog open={!!rejectTarget()} onOpenChange={(o) => !o && setRejectTarget(null)} title={`Отклонить: ${rejectTarget()?.title ?? ""}`} size="sm">
         <form class="flex flex-col gap-4" onSubmit={confirmReject}>

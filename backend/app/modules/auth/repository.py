@@ -6,6 +6,7 @@ from datetime import datetime
 from sqlalchemy import select, text, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.text import utcnow
 from app.modules.auth.models import OneTimeToken, RefreshToken
 
 
@@ -33,6 +34,16 @@ class AuthRepository:
         if except_family is not None:
             stmt = stmt.where(RefreshToken.family_id != except_family)
         await self.session.execute(stmt.values(revoked_at=now))
+
+    async def live_tokens(self, token_hashes: set[str]) -> dict[str, str]:
+        """{sha256(token): uid} для ещё действующих refresh-токенов (не отозваны, не истекли)."""
+        if not token_hashes:
+            return {}
+        rows = await self.session.execute(
+            select(RefreshToken.token_hash, RefreshToken.user_id)
+            .where(RefreshToken.token_hash.in_(token_hashes), RefreshToken.revoked_at.is_(None),
+                   RefreshToken.expires_at > utcnow()))
+        return {h: str(u) for h, u in rows.all()}
 
     async def family_of(self, token_hash: str) -> uuid.UUID | None:
         return (await self.session.execute(

@@ -53,12 +53,24 @@ services:
       serve_tiles: "True"
       use_tiles_ignore_pbf: "True"
       build_tar: "True"
+      # Высоты для /height: образ скачивает SRTM/DEM и пишет их в тайлы (иначе набор высоты = 0/None).
+      build_elevation: "True"
     healthcheck:
       test: ["CMD-SHELL", "curl -sf http://localhost:8002/status || exit 1"]
       interval: 15s
       timeout: 5s
       retries: 5
     # Порты наружу не публикуются: backend ходит по сети compose (valhalla:8002).
+
+  # Self-hosted тайлы (Киров + ~20 км, без военных объектов) из ./data/tiles/kirov.mbtiles,
+  # см. scripts/build-tiles.sh и data/tiles/config.json (стили kirov-light / kirov-dark).
+  tiles:
+    image: maptiler/tileserver-gl:v4.10.0
+    restart: unless-stopped
+    volumes:
+      - ./data/tiles:/data:ro
+    command: ["--config", "/data/config.json", "--port", "8080"]
+    # Порты наружу не публикуются: Caddy проксирует /tiles/* на tiles:8080.
 
   migrate:
     build: ./backend

@@ -46,6 +46,10 @@ export function useToggleFavorite() {
       patchEventInCaches(qc, id, { is_favorite: !on });           // откат оптимистичного обновления
       toast.error(err instanceof Error ? err.message : "Не удалось изменить избранное");
     },
-    onSuccess: () => { void qc.invalidateQueries({ queryKey: qk.events.favorites }); },
+    onSuccess: () => {
+      // Доска перезапрашивается тоже: фильтр favoritesOnly отдаёт только избранное
+      void qc.invalidateQueries({ queryKey: qk.events.favorites });
+      void qc.invalidateQueries({ queryKey: ["events", "board"] });
+    },
   }));
 }

@@ -28,7 +28,7 @@ export default function MePage() {
               <Show when={u().avatar_url} fallback={`${u().first_name[0] ?? ""}${u().last_name[0] ?? ""}`.toUpperCase()}><img src={u().avatar_url!} alt="" class="h-full w-full object-cover" /></Show>
             </span>
             <div class="min-w-0 flex-1"><h1 class="truncate">{u().last_name} {u().first_name}</h1><div class="mt-1 flex flex-wrap items-center gap-2 text-sm text-muted"><Badge tone="accent">{ROLE[u().role]}</Badge><span class="truncate">{u().email}</span></div></div>
-            <Show when={u().role !== "athlete"}><ButtonLink href="/organizer" icon="flag" variant="secondary">Кабинет организатора</ButtonLink></Show>
+            <Show when={u().role === "organizer"}><ButtonLink href="/organizer" icon="flag" variant="secondary">Кабинет организатора</ButtonLink></Show>
           </header>
           <OrganizerApplyCard />
           <Tabs label="Разделы кабинета" value={tab()} onChange={(v) => setSp({ tab: v }, { replace: true })}

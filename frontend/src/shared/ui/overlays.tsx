@@ -1,5 +1,5 @@
 import type { Component, JSX } from "solid-js";
-import { For, Show, Suspense } from "solid-js";
+import { For, Show, Suspense, createMemo } from "solid-js";
 import { Dialog as KDialog } from "@kobalte/core/dialog";
 import { Tabs as KTabs } from "@kobalte/core/tabs";
 import { cn } from "./cn";
@@ -125,13 +125,19 @@ export interface TabsProps {
  * Вкладки: Kobalte (roving tabindex, стрелки, Home/End), переключение с URL.
  * Выбранная вкладка прокручивается в видимую область — на мобильном ряд не помещается.
  */
-export const Tabs: Component<TabsProps> = (props) => (
+export const Tabs: Component<TabsProps> = (props) => {
+  // Мемоизируем видимые вкладки: без этого filter() пересоздавал массив на каждом рендере
+  const visibleItems = createMemo(() => props.items.filter((i) => !i.hidden));
+  return (
   <KTabs value={props.value} onChange={props.onChange} class={props.class}>
     <KTabs.List aria-label={props.label} class="scroll-thin fade-x flex gap-1 overflow-x-auto border-b border-border">
-      <For each={props.items.filter((i) => !i.hidden)}>
+      <For each={visibleItems()}>
         {(t) => (
           <KTabs.Trigger value={t.value}
-            onClick={(e: MouseEvent) => (e.currentTarget as HTMLElement).scrollIntoView({ block: "nearest", inline: "nearest" })}
+            onClick={(e: MouseEvent) => {
+              const el = e.currentTarget as HTMLElement;
+              requestAnimationFrame(() => el.scrollIntoView({ block: "nearest", inline: "nearest" }));
+            }}
             class="relative inline-flex min-h-tap shrink-0 items-center gap-1.5 whitespace-nowrap px-4 text-sm font-medium text-muted transition-colors hover:text-fg data-[selected]:text-accent data-[selected]:after:absolute data-[selected]:after:inset-x-3 data-[selected]:after:bottom-0 data-[selected]:after:h-0.5 data-[selected]:after:rounded-full data-[selected]:after:bg-accent">
             <Show when={t.icon}><Icon name={t.icon!} size={16} /></Show>{t.label}
             <Show when={t.count !== undefined}><span class="rounded-full bg-surface-2 px-1.5 text-xs text-fg">{t.count}</span></Show>
@@ -147,4 +153,5 @@ export const Tabs: Component<TabsProps> = (props) => (
       )}
     </For>
   </KTabs>
-);
+  );
+};

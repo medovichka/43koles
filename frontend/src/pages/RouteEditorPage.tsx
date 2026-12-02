@@ -1,12 +1,13 @@
 import { For, Show, createEffect, createMemo, createSignal, onCleanup, onMount } from "solid-js";
 import { useParams } from "@solidjs/router";
 import { usePageTitle } from "../app/title";
-import { api } from "../shared/api/session";
-import type { AcpOut, ElevationOut, GpxUploadOut, RouteOut, RoutingRouteOut } from "../shared/api/types";
+import { api, downloadAuthFile } from "../shared/api/session";
+import type { AcpOut, ElevationOut, GeoJsonRoute, GpxUploadOut, RouteOut, RoutingRouteOut } from "../shared/api/types";
 import { latLngsToLonLats, lonLatsToLatLngs, type LatLng } from "../shared/lib/coords";
 import { formatKm, formatMeters } from "../shared/lib/format";
 import { ElevationChart } from "../features/elevation-chart/ElevationChart";
 import { createMapController, type MapController } from "../features/map/MapController";
+import { trackFromGeoJson } from "../features/map/layers";
 import { History } from "../features/route-editor/history";
 import {
   MAX_WAYPOINTS, POINT_KIND_LABEL, PROFILE_LABEL, addControlPoint, addWaypoint, canRoute, clearWaypoints, emptyState, loadDraft,
@@ -35,6 +36,8 @@ export default function RouteEditorPage() {
   const [routingBusy, setRoutingBusy] = createSignal(false);
   const [saving, setSaving] = createSignal(false);
   const [savedRoute, setSavedRoute] = createSignal<RouteOut | null>(null);
+  const [savedBanner, setSavedBanner] = createSignal(false);
+  const [savedDirty, setSavedDirty] = createSignal(false);   // с момента сохранения были правки
   const [valhallaDown, setValhallaDown] = createSignal(false);
 
   const commitState = (next: EditorState) => {
@@ -42,6 +45,7 @@ export default function RouteEditorPage() {
       setState(next);
       setDepth(history.undoDepth);
       saveDraft(localStorage, params.id, next);
+      setSavedDirty(true);
     }
   };
   const undo = () => { const prev = history.undo(); if (prev) { setState(prev); setDepth(history.undoDepth); } };
@@ -84,7 +88,7 @@ export default function RouteEditorPage() {
           setValhallaDown(false);
           setTrack(lonLatsToLatLngs(res.coordinates));
           setDistanceKm(res.distance_km);
-          setElev(res.elevation ? { profile: res.elevation.profile, grades_100m: [], max_grade_pct: res.elevation.max_grade_pct, ascent_m: res.elevation.ascent_m, descent_m: res.elevation.descent_m, elevation_source: "valhalla" } : null);
+          setElev(res.elevation ? { profile: res.elevation.profile, grades_100m: res.elevation.grades_100m ?? [], max_grade_pct: res.elevation.max_grade_pct, ascent_m: res.elevation.ascent_m, descent_m: res.elevation.descent_m, elevation_source: "valhalla" } : null);
         } catch (err) {
           if ((err as { name?: string })?.name === "AbortError") return;
           setValhallaDown(true);
@@ -159,7 +163,19 @@ export default function RouteEditorPage() {
     try {
       const form = new FormData(); form.append("file", file);
       const out = await api.request<GpxUploadOut>("POST", "/organizer/routes/gpx", { form });
+      // Сразу показываем в редакторе геометрию и профиль высот загруженного маршрута
+      const [geo, el] = await Promise.all([
+        api.get<GeoJsonRoute>(`/routes/${out.id}/geojson`, { query: { detail: "full" } }),
+        api.get<ElevationOut>(`/routes/${out.id}/elevation`),
+      ]);
+      const pts = trackFromGeoJson(geo);
+      setTrack(pts);
+      setDistanceKm(out.distance_km);
+      setElev(el);
+      mapCtrl()?.setTrack(pts, state().profile === "mtb" ? "mtb" : state().profile === "gravel" ? "gravel" : "road");
       setSavedRoute(out);
+      setSavedDirty(false);
+      setSavedBanner(true);
       toast.success(`GPX загружен: ${formatKm(out.distance_km, 1)}`);
     } catch (err) { toast.error(err instanceof Error ? err.message : "Ошибка загрузки GPX"); }
   };
@@ -174,6 +190,8 @@ export default function RouteEditorPage() {
       });
       const out = await api.post<RouteOut>("/organizer/routes", body);
       setSavedRoute(out);
+      setSavedDirty(false);
+      setSavedBanner(true);
       toast.success(`Маршрут сохранён (${formatKm(out.distance_km, 1)}, набор ${formatMeters(out.ascent_m)})`);
     } catch (err) { toast.error(err instanceof Error ? err.message : "Не удалось сохранить маршрут"); }
     finally { setSaving(false); }
@@ -189,7 +207,7 @@ export default function RouteEditorPage() {
       <header class="flex flex-wrap items-center gap-2 border-b border-border bg-surface px-3 py-2">
         <ButtonLink href={`/organizer/events/${params.id}`} variant="ghost" size="sm" icon="chevron-left">К событию</ButtonLink>
         <TextField label="Название маршрута" hideLabel placeholder="Название маршрута" class="min-w-[180px] flex-1"
-          value={state().name} onInput={(v) => setState(setName(state(), v))} />
+          value={state().name} onInput={(v) => { setState(setName(state(), v)); setSavedDirty(true); }} />
         <SelectField label="Профиль" hideLabel class="w-32" value={state().profile}
           onChange={(p) => commitState(setProfile(state(), p as RoutingProfile))}
           options={(Object.entries(PROFILE_LABEL) as Array<[RoutingProfile, string]>).map(([value, label]) => ({ value, label }))} />
@@ -197,7 +215,10 @@ export default function RouteEditorPage() {
           onChange={(m) => { setValhallaDown(false); commitState(setMode(state(), m as "road" | "straight")); }} options={modeOptions()} />
         <Button size="sm" variant="secondary" icon="undo" disabled={!depth()} onClick={undo}>Отменить</Button>
         <Button size="sm" variant="secondary" icon="redo" disabled={!history.canRedo} onClick={redo}>Повторить</Button>
-        <Button size="sm" variant="primary" icon="check" loading={saving()} onClick={() => void save()}>Сохранить маршрут</Button>
+        <Button size="sm" variant="primary" icon="check" loading={saving()} onClick={() => void save()}
+          class={savedRoute() && !savedDirty() ? "!bg-success !text-bg" : undefined}>
+          {savedRoute() && !savedDirty() ? "Сохранено" : "Сохранить маршрут"}
+        </Button>
       </header>
 
       <div class="grid min-h-0 flex-1 lg:grid-cols-[340px_1fr]">
@@ -255,15 +276,6 @@ export default function RouteEditorPage() {
 
           <FileDropzone accept=".gpx,application/gpx+xml" extensions={[".gpx"]} maxBytes={10 * 1024 * 1024}
             label="Или импортировать GPX" hint="До 10 МБ" onFile={uploadGpx} />
-
-          <Show when={savedRoute()}>
-            {(r) => (
-              <Alert tone="success" title="Сохранено">
-                ID маршрута: <code class="text-xs">{r().id}</code>. Привяжите его во вкладке «Дистанции» события.{" "}
-                <a href={r().gpx_url} target="_blank" rel="noopener noreferrer">Скачать GPX</a>
-              </Alert>
-            )}
-          </Show>
         </aside>
 
         <main class="flex min-h-0 flex-col">
@@ -273,6 +285,30 @@ export default function RouteEditorPage() {
           </Show>
         </main>
       </div>
+
+      {/* Плавающее уведомление о сохранении: по центру снизу, не занимает место в сайдбаре */}
+      <Show when={savedBanner() && savedRoute()}>
+        {(r) => (
+          <div role="status" class="fixed bottom-4 left-1/2 z-50 flex w-[min(92vw,34rem)] -translate-x-1/2 flex-col gap-2 rounded-2xl border border-success/50 bg-surface p-4 shadow-card animate-slide-up">
+            <div class="flex items-start justify-between gap-3">
+              <div>
+                <p class="font-semibold text-success">Маршрут сохранён</p>
+                <p class="mt-0.5 text-xs text-muted">
+                  ID: <code class="text-fg">{r().id}</code> · {formatKm(r().distance_km, 1)} · ↑{formatMeters(r().ascent_m)}. Привяжите во вкладке «Дистанции».
+                </p>
+              </div>
+              <Button size="sm" variant="ghost" icon="x" onClick={() => setSavedBanner(false)} />
+            </div>
+            <div class="flex flex-wrap gap-2">
+              <Button size="sm" variant="secondary" icon="download"
+                onClick={() => void downloadAuthFile(r().gpx_url, `route-${r().id}.gpx`).catch((e) => toast.error(e instanceof Error ? e.message : "Ошибка скачивания"))}>
+                Скачать GPX
+              </Button>
+              <ButtonLink size="sm" variant="primary" href={`/organizer/events/${params.id}?tab=distances`}>К дистанциям события</ButtonLink>
+            </div>
+          </div>
+        )}
+      </Show>
     </div>
   );
 }

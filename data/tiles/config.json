@@ -1,0 +1,8 @@
+{
+  "options": { "paths": { "styles": "/data/styles", "mbtiles": "/data" } },
+  "styles": {
+    "kirov-light": { "style": "kirov-light.json" },
+    "kirov-dark": { "style": "kirov-dark.json" }
+  },
+  "data": { "kirov": { "mbtiles": "kirov.mbtiles" } }
+}

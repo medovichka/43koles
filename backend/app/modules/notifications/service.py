@@ -6,9 +6,10 @@ import uuid
 from datetime import timedelta
 from typing import Any
 
+from sqlalchemy import event
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.core.cache import Cache
+from app.core.cache import PREFIX, Cache
 from app.core.config import Settings
 from app.core.errors import AppError, validation_error
 from app.core.ids import new_id
@@ -24,6 +25,52 @@ from app.modules.notifications.templates import CATALOG, render
 
 log = logging.getLogger(__name__)
 DEFAULT_STATUSES = ("pending", "confirmed", "waitlist")
+
+# ── реал-тайм: Valkey Pub/Sub (SSE) ────────────────────────────────────────
+# Публикуем только после COMMIT транзакции, в которой записаны In-App уведомления: слушатель,
+# получив сигнал, инвалидирует кэш ленты и сразу показывает тост. Ошибки публикации не влияют
+# на бизнес-операцию (уведомление всё равно лежит в БД и появится при следующем запросе).
+_pub_client = None
+
+
+def _get_pub_redis():  # noqa: ANN202
+    global _pub_client
+    if _pub_client is None:
+        from redis.asyncio import Redis
+
+
+        _pub_client = Redis.from_url(get_settings().valkey_url, decode_responses=True, socket_timeout=1.0)
+    return _pub_client
+
+
+async def _publish_users(uids: set[str]) -> None:
+    try:
+        r = _get_pub_redis()
+        for uid in uids:
+            await r.publish(f"{PREFIX}notif:{uid}", "1")
+    except Exception:  # noqa: BLE001 - реал-тайм не критичен: уведомление уже в БД
+        log.warning("notif_publish_failed", exc_info=True)
+
+
+def _schedule_push(session: AsyncSession, user_ids: set[uuid.UUID]) -> None:
+    """Запомнить получателей в session.info и опубликовать сигналы после COMMIT."""
+    if not user_ids:
+        return
+    bucket: set[str] = session.info.setdefault("_notif_push_uids", set())
+    bucket.update(str(u) for u in user_ids)
+    if not session.info.get("_notif_hook"):
+        session.info["_notif_hook"] = True
+
+        @event.listens_for(session.sync_session, "after_commit")
+        def _on_commit(_sync_sess) -> None:  # noqa: ANN001
+            uids = session.info.pop("_notif_push_uids", None)
+            if uids:
+                import asyncio
+
+                try:
+                    asyncio.get_running_loop().create_task(_publish_users(set(uids)))
+                except RuntimeError:
+                    pass
 
 
 async def _enqueue(session: AsyncSession, recipients: list[dict[str, Any]], *, type: str, version: str, payload: dict[str, Any],
@@ -47,7 +94,7 @@ async def _enqueue(session: AsyncSession, recipients: list[dict[str, Any]], *, t
             else:
                 outbox.append({"id": new_id(), "user_id": uid, "channel": ch, "type": type, "payload": body_payload, "dedup": key, "next_at": next_at})
     await repo.insert_outbox(outbox)
-    await repo.insert_in_app(in_app)
+    _schedule_push(session, await repo.insert_in_app(in_app))
     return len(outbox) + len(in_app)
 
 

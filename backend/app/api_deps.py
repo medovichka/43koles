@@ -83,6 +83,17 @@ def require_role(minimum: str):  # noqa: ANN201
     return dependency
 
 
+def require_exact_role(expected: str):  # noqa: ANN201
+    """Строгий доступ по роли: admin ≠ organizer (разграниченные кабинеты и API)."""
+
+    async def dependency(principal: Annotated[Principal, Depends(require_user)]) -> Principal:
+        if principal.role != expected:
+            raise AppError("forbidden", "Недостаточно прав для операции")
+        return principal
+
+    return dependency
+
+
 async def require_verified(principal: Annotated[Principal, Depends(require_user)]) -> Principal:
     if not principal.email_verified:
         raise AppError("email_not_verified", "Подтвердите e-mail, чтобы выполнить действие")
@@ -91,5 +102,5 @@ async def require_verified(principal: Annotated[Principal, Depends(require_user)
 
 CurrentUser = Annotated[Principal, Depends(require_user)]
 VerifiedUser = Annotated[Principal, Depends(require_verified)]
-OrganizerUser = Annotated[Principal, Depends(require_role("organizer"))]
-AdminUser = Annotated[Principal, Depends(require_role("admin"))]
+OrganizerUser = Annotated[Principal, Depends(require_exact_role("organizer"))]
+AdminUser = Annotated[Principal, Depends(require_exact_role("admin"))]

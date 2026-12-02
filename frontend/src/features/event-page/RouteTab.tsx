@@ -5,7 +5,8 @@ import { cumulativeKm } from "../../shared/lib/geo";
 import { formatKm, formatMeters, formatOffsetMinutes, formatPercent, formatTime } from "../../shared/lib/format";
 import { useMediaQuery } from "../../shared/lib/media";
 import type { LatLng } from "../../shared/lib/coords";
-import { ButtonLink } from "../../shared/ui/button";
+import { Button } from "../../shared/ui/button";
+import { downloadAuthFile } from "../../shared/api/session";
 import { Chip, ErrorState, Skeleton } from "../../shared/ui/display";
 import { Card } from "../../shared/ui/display";
 import { Segmented } from "../../shared/ui/fields";
@@ -86,7 +87,11 @@ export const RouteTab: Component<{ event: EventDetail }> = (props) => {
         </Show>
         {/* GPX — главное действие вкладки: скачивают перед стартом, часто без сети */}
         <Show when={route.data?.gpx_url}>
-          <ButtonLink href={route.data!.gpx_url} external icon="download" variant="secondary" size="sm" class="ml-auto">Скачать GPX</ButtonLink>
+          {/* Через API-клиент: обычная ссылка не отправляет Authorization, и неопубликованный маршрут отдаёт 404 */}
+          <Button icon="download" variant="secondary" size="sm" class="ml-auto"
+            onClick={() => void downloadAuthFile(route.data!.gpx_url, `route-${route.data!.id}.gpx`)}>
+            Скачать GPX
+          </Button>
         </Show>
       </div>
 
