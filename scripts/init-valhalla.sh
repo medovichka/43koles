@@ -1,70 +1,68 @@
 #!/bin/sh
-# Идемпотентная подготовка data/valhalla/kirov.osm.pbf для контейнера valhalla.
+# Подготовка data/valhalla/kirov.osm.pbf (Киров + ~7 км, без военных объектов).
+# Рассчитан на запуск ВНУТРИ контейнера iboates/osmium:latest (он же смонтирован на /work).
+# Ручной запуск:  docker compose run --rm init-valhalla
+# Или с хоста:    ./scripts/valhalla-up.sh      (сам вызывает этот же пайплайн)
 #
-# Проблема, которую решает: контейнер valhalla падает при старте с
-# "No local PBF files ... Nothing to do", если в /custom_files (хост: data/valhalla/)
-# нет .osm.pbf. Этот скрипт скачивает выгрузку, режет до Киров+7км и вырезает военные
-# объекты — ровно то, что раньше требовалось делать вручную через valhalla-up.sh.
-#
-# Запускается внутри контейнера init-valhalla (образ iboates/osmium:latest — в нём есть
-# osmium; alpine-база даёт busybox wget). Скрипт на POSIX sh, чтобы работать под busybox.
-#
-# Идемпотентность: если data/valhalla/kirov.osm.pbf уже есть и ненулевой — выходим сразу.
-# Скачанный источник (volga-fed-district-latest.osm.pbf) кешируется для повторных запусков.
-#
-# bbox и набор военных тегов ИДЕНТИЧНЫ build-tiles.sh — чтобы тайлы и граф покрыывали
-# одну и ту же область и оба были без военных объектов.
+# Идемпотентно: если kirov.osm.pbf уже есть и непустой — выходим с 0.
 set -eu
 
-cd "$(dirname "$0")/.."
+# В контейнере скрипт лежит в /work/scripts; на хосте — тоже. Корень = /work (или репозиторий).
+ROOT="${WORKDIR:-/work}"
+[ -d "$ROOT" ] || ROOT="$(cd "$(dirname "$0")/.." && pwd)"
+cd "$ROOT"
 
-DATA_VALHALLA="data/valhalla"
-mkdir -p "$DATA_VALHALLA"
+DATA="data/valhalla"          # внутри контейнера: /work/data/valhalla
+OUT="$DATA/kirov.osm.pbf"
+SRC="$DATA/volga-fed-district-latest.osm.pbf"
+CROP="$DATA/kirov-crop.osm.pbf"
+URL="https://download.geofabrik.de/russia/volga-fed-district-latest.osm.pbf"
+BBOX="49.551,58.540,49.789,58.667"   # Киров + ~7 км: единый bbox с build-tiles.sh и KIROV_BOUNDS
 
-OUT="$DATA_VALHALLA/kirov.osm.pbf"
+mkdir -p "$DATA"
 
-# 0. Идемпотентность.
 if [ -s "$OUT" ]; then
-  echo "init-valhalla: $OUT уже существует ($(du -h "$OUT" | cut -f1)), пропуск."
+  echo "init-valhalla: $OUT уже есть ($(wc -c <"$OUT") байт) — пропуск."
   exit 0
 fi
 
-SRC="$DATA_VALHALLA/volga-fed-district-latest.osm.pbf"
-URL="https://download.geofabrik.de/russia/volga-fed-district-latest.osm.pbf"
-
-# 1. Скачать исходную выгрузку (сотни МБ; кешируем, повторно не тянем).
+# 1. Исходная выгрузка: уже лежит в data/valhalla или скачиваем.
 if [ ! -s "$SRC" ]; then
-  echo "init-valhalla: скачиваю $URL ..."
-  if command -v wget >/dev/null 2>&1; then
-    wget -O "$SRC.part" "$URL"
-  elif command -v curl >/dev/null 2>&1; then
-    curl -fL -o "$SRC.part" "$URL"
+  ALT="$(ls "$DATA"/*.osm.pbf 2>/dev/null | grep -v 'kirov.osm.pbf' | head -n 1 || true)"
+  if [ -n "$ALT" ]; then
+    SRC="$ALT"
+    echo "init-valhalla: использую найденный файл $SRC"
   else
-    echo "init-valhalla: ни wget, ни curl не найдены в образе — поставьте один из них" >&2
-    exit 1
+    echo "init-valhalla: скачиваю $URL ..."
+    if command -v curl >/dev/null 2>&1; then
+      curl -fL --retry 3 -o "$SRC.part" "$URL"
+    elif command -v wget >/dev/null 2>&1; then
+      wget -O "$SRC.part" "$URL"
+    else
+      echo "init-valhalla: нет ни curl, ни wget — положите PBF в $DATA вручную" >&2
+      exit 1
+    fi
+    mv "$SRC.part" "$SRC"
   fi
-  mv "$SRC.part" "$SRC"
-  echo "init-valhalla: скачано $(du -h "$SRC" | cut -f1)"
 fi
 
-# 2. Обрезка до Киров + 7 км. bbox = minx,miny,maxx,maxy. Должен совпадать с build-tiles.sh
-#    и с KIROV_BOUNDS во фронтенде (MapController.ts), иначе роутер и карта разойдутся.
-BBOX="49.551,58.540,49.789,58.667"   # Киров + ~7 км: единый bbox со setup-map.sh и KIROV_BOUNDS
-CROP="$DATA_VALHALLA/kirov-7km.osm.pbf"
-echo "init-valhalla: обрезка до bbox $BBOX ..."
-osmium extract -b "$BBOX" "$SRC" -o "$CROP" --overwrite
+# 2. Обрезка. Аргументы строятся так, чтобы не зависеть от парсинга bbox в разных версиях osmium.
+echo "init-valhalla: обрезка до $BBOX ..."
+osmium extract --bbox "$BBOX" --strategy complete_ways --overwrite -o "$CROP" "$SRC"
 
-# 3. Удаление военных объектов (тот же набор тегов, что в build-tiles.sh — двойная защита
-#    не нужна, но единый фильтр гарантирует, что граф и тайлы согласованы по составу).
+# 3. Удаление военных объектов (тот же набор тегов, что в build-tiles.sh).
 echo "init-valhalla: фильтрация военных объектов ..."
 osmium tags-filter "$CROP" -R --invert-match \
   nwr/military nwr/landuse=military nwr/building=military nwr/building=bunker nwr/aeroway=military \
   nwr/military=base nwr/military=training_area nwr/military=airfield nwr/military=barracks \
   nwr/military=checkpoint nwr/military=danger_area nwr/military=range nwr/military=naval_base \
   nwr/man_made=bunker nwr/man_made=military nwr/military=trench \
-  -o "$OUT" --overwrite
+  --overwrite -o "$OUT"
 
 rm -f "$CROP"
 
-echo "init-valhalla: готово — $OUT ($(du -h "$OUT" | cut -f1))"
-echo "init-valhalla: контейнер valhalla соберёт routing tiles при старте (5–10 мин, см. его логи)."
+if [ ! -s "$OUT" ]; then
+  echo "init-valhalla: не удалось создать $OUT" >&2
+  exit 1
+fi
+echo "init-valhalla: готово — $OUT ($(wc -c <"$OUT") байт). Граф соберёт контейнер valhalla при старте."

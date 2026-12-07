@@ -1,53 +1,34 @@
-# Самозагрузка тайлов и Valhalla: `docker compose up` работает без ручных prep-скриптов.
+# Проверка/подготовка данных карты.
 #
-# Проблема, которую решает: контейнеры tiles и valhalla падают при первом `docker compose up`,
-# если хост-каталоги data/styles и data/valhalla/kirov.osm.pbf ещё пустые. Этот override
-# добавляет два одноразовых init-сервиса, которые подготавливают эти файлы ДО старта
-# tiles/valhalla, и привязывает зависимость через condition: service_completed_successfully.
+# ВАЖНО: init-сервисы здесь НЕ блокируют остальной стек. Раньше здесь стояло
+#   valhalla → depends_on → init-valhalla (condition: service_completed_successfully)
+# и падение подготовки PBF (например, exit 2 от osmium) валило ВЕСЬ `docker compose up`:
+# не стартовали db, cache, api, proxy. Подготовка карты — задача данных, а не условие
+# работоспособности приложения.
 #
-# Предположения о базовом docker-compose.yml (подтверждены логами `docker compose up`):
-#   - сервис tiles:      монтирует ./data:/data, читает /data/config.json и /data/styles/
-#   - сервис valhalla:   монтирует ./data/valhalla:/custom_files, ищет там *.osm.pbf
-# Если в вашем compose имена сервисов или пути монтирования другие — поправьте ниже.
+# Данные готовятся заранее и осознанно:
+#   ./scripts/up.sh                 # весь цикл (карта + Valhalla + БД + SPA + стек)
+#   ./scripts/setup-map.sh --force  # только тайлы/PBF
+#   ./scripts/valhalla-up.sh        # только граф маршрутизации
 #
-# Слияние compose: override добавляет ключ depends_on к существующим сервисам tiles/valhalla,
-# не переопределяя их целиком. Одноразовые сервисы имеют restart: "no" и выходят после работы.
-#
-# Первичный запуск медленный: init-valhalla качает ~300 МБ PBF + режет osmium (минуты),
-# затем сам valhalla строит routing tiles ещё 5–10 мин. При повторных up — мгновенно
-# (init-сервисы видят готовые файлы и выходят сразу по идемпотентной проверке).
+# Одноразовые задачи ниже запускаются явно (`docker compose run --rm init-valhalla`)
+# и не участвуют в `up`.
 
 services:
-  # 1. Мгновенно: пишет data/config.json + data/styles/*.json (без docker, чистый sh).
-  #    Использует alpine только ради оболочки и bind-mount проекта; osmium здесь не нужен.
   init-tiles:
     image: alpine:3.20
-    workdir: /work
+    working_dir: /work
     volumes:
       - ./:/work
     command: ["sh", "scripts/tiles-config.sh"]
+    profiles: ["init"]        # не поднимается в обычном `docker compose up`
     restart: "no"
 
-  # 2. Скачивает volga-fed-district PBF, режет до Киров+7км, вырезает военные теги.
-  #    Нужен osmium — поэтому iboates/osmium:latest (alpine-база, есть busybox wget).
   init-valhalla:
     image: iboates/osmium:latest
-    workdir: /work
+    working_dir: /work
     volumes:
       - ./:/work
     command: ["sh", "scripts/init-valhalla.sh"]
+    profiles: ["init"]
     restart: "no"
-
-  # 3. tiles ждёт, пока init-tiles положит стили и config — иначе падает с
-  #    "The specified path for styles does not exist (/data/styles)".
-  tiles:
-    depends_on:
-      init-tiles:
-        condition: service_completed_successfully
-
-  # 4. valhalla ждёт, пока init-valhalla положит kirov.osm.pbf — иначе падает с
-  #    "No local PBF files ... Nothing to do".
-  valhalla:
-    depends_on:
-      init-valhalla:
-        condition: service_completed_successfully
