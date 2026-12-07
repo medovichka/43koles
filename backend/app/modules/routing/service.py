@@ -11,7 +11,7 @@ from app.geo.analysis import analyze_track, height_sample_indices
 from app.geo.gpx import TrackPoint
 from app.geo.simplify import douglas_peucker
 from app.integrations.open_meteo import WeatherUnavailable, get_weather_provider
-from app.integrations.valhalla import PEDESTRIAN_PROFILE, PROFILES, RoutingEngine, RoutingUnavailable
+from app.integrations.valhalla import PEDESTRIAN_PROFILE, PROFILES, RoutingEngine, RoutingPathNotFound, RoutingUnavailable
 from app.modules.routing.logic import HEIGHT_POINTS, MAX_WAYPOINTS, cache_key, check_bounds
 from app.modules.routing.schemas import (
     ElevationBlock, LatLonIn, MatchRequest, MatchResponse, ProfileOut, RouteRequest, RouteResponse,
@@ -43,6 +43,11 @@ class RoutingService:
         ROUTING_CACHE.labels("miss").inc()
         try:
             result = await self.engine.route(pts, req.profile)
+        except RoutingPathNotFound as exc:
+            # 4xx от Valhalla = точка не рядом с дорогой / нет пути. Это ошибка запроса (422),
+            # а не поломка сервиса: клиент НЕ должен переключаться на прямые линии.
+            raise AppError("validation_error", "Не удалось проложить маршрут через выбранную точку — поставьте её ближе к дороге.",
+                           errors=[{"field": "points", "code": "no_route_near_point", "message": str(exc)[:200]}]) from exc
         except RoutingUnavailable as exc:
             raise AppError("routing_unavailable", "Сервис маршрутизации недоступен. Режим «прямые линии» доступен на клиенте.") from exc
         elevation = await self._elevation(result.coordinates)
@@ -58,7 +63,7 @@ class RoutingService:
         heights: list[float | None] | None = None
         try:
             heights = await self.engine.heights(sample)
-        except RoutingUnavailable:
+        except (RoutingUnavailable, RoutingPathNotFound):
             heights = None
         if not heights or all(h is None for h in heights):
             try:
@@ -79,7 +84,7 @@ class RoutingService:
         simplified = await asyncio.to_thread(douglas_peucker, coords, 5.0)
         try:
             res = await self.engine.match(simplified, req.profile)
-        except RoutingUnavailable as exc:
+        except (RoutingUnavailable, RoutingPathNotFound) as exc:
             raise AppError("routing_unavailable", "Сервис привязки к дорогам недоступен") from exc
         return MatchResponse(surface_breakdown=res.surface_breakdown, coverage=res.coverage)
 

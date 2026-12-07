@@ -31,7 +31,7 @@ PBF_CLEAN="data/tiles/kirov-clean.osm.pbf"
 #    Центр Кирова: 58.6035 N, 49.6679 E. 7 км ≈ 0.063° широты, ~0.117° долготы (на 58.6° N).
 #    bbox = minx,miny,maxx,maxy = 49.551,58.540,49.789,58.667. Должен совпадать с
 #    KIROV_BOUNDS во фронтенде (MapController.ts), иначе камера и тайлы разойдутся.
-BBOX="49.551,58.540,49.789,58.667"   # Киров + ~7 км: единый bbox со setup-map.sh и KIROV_BOUNDS
+BBOX="46.0,55.8,54.2,61.3"   # Кировская область: единый bbox со setup-map.sh и KIROV_BOUNDS
 docker run --rm -v "$PWD/data:/data" iboates/osmium:latest \
   extract -b "$BBOX" "/$PBF_IN" -o "/$PBF_CROP" --overwrite
 

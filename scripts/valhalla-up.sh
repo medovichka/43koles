@@ -21,7 +21,7 @@ PORT="${VALHALLA_PORT:-8002}"
 
 # Киров + 7 км. Должен совпадать с BBOX в build-tiles.sh и KIROV_BOUNDS в MapController.ts,
 # иначе роутер будет знать дороги за пределами видимой карты.
-BBOX="49.551,58.540,49.789,58.667"   # Киров + ~7 км: единый bbox со setup-map.sh и KIROV_BOUNDS
+BBOX="46.0,55.8,54.2,61.3"   # Кировская область: единый bbox со setup-map.sh и KIROV_BOUNDS
 
 command -v podman >/dev/null || { echo "podman не установлен: sudo pacman -S podman"; exit 1; }
 mkdir -p "$DATA"
@@ -82,7 +82,7 @@ podman run -d --name "$NAME" \
   -p "127.0.0.1:$PORT:8002" \
   -v "$DATA:/custom_files" \
   -e serve_tiles=True \
-  -e build_elevation=True \
+  -e build_elevation=False \
   -e build_admins=True \
   -e build_time_zones=True \
   ghcr.io/gis-ops/docker-valhalla/valhalla:latest >/dev/null

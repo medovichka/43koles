@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Полный цикл подготовки карты (Киров + ~7 км) для tileserver-gl (MapLibre GL) и Valhalla.
+# Полный цикл подготовки карты (Кировская область) для tileserver-gl (MapLibre GL) и Valhalla.
 # Идемпотентен; для принудительной пересборки: ./scripts/setup-map.sh --force
 #
 # Заменяет разрозненные этапы: скачивание/обрезка PBF, удаление военных объектов, конфиг и стили
@@ -15,11 +15,27 @@ FORCE=0
 
 command -v docker >/dev/null || { echo "Требуется docker" >&2; exit 1; }
 
-# Киров + ~7 км (west,south,east,north). Должен совпадать с KIROV_BOUNDS в MapController.ts
+# Кировская область (west,south,east,north). Должна совпадать с KIROV_BOUNDS в MapController.ts
 # и помещаться в K43_ROUTING_BOUNDS (44.0,54.5,56.0,62.5).
-BBOX="49.551,58.540,49.789,58.667"
+BBOX="46.0,55.8,54.2,61.3"
 SRC_URL="https://download.geofabrik.de/russia/volga-fed-district-latest.osm.pbf"
-SRC_PBF="data/valhalla/volga-fed-district-latest.osm.pbf"
+# Ищем исходник самостоятельно: любой *.osm.pbf в data/valhalla, data/osm-full или корне data.
+# Уже обрезанный kirov.osm.pbf тоже подойдёт — повторная обрезка по тому же bbox безвредна.
+# Исходная выгрузка кладётся в data/osm/ (по заданию), но подходит любой *.osm.pbf из data/.
+SRC_PBF="data/osm/volga-fed-district-latest.osm.pbf"
+mkdir -p data/osm
+for f in data/valhalla/volga-fed-district-latest.osm.pbf data/osm-full/volga-fed-district-latest.osm.pbf; do
+  [[ -s "$f" && ! -s "$SRC_PBF" ]] && { echo "    переношу $f → $SRC_PBF"; mv "$f" "$SRC_PBF"; }
+done
+
+find_pbf() {
+  local f
+  for f in data/osm/*.osm.pbf data/valhalla/kirov.osm.pbf data/valhalla/*.osm.pbf data/osm-full/*.osm.pbf data/*.osm.pbf; do
+    [[ -s "$f" ]] && { echo "$f"; return 0; }
+  done
+  return 1
+}
+SRC_PBF="$(find_pbf || echo "$SRC_PBF")"
 VALHALLA_PBF="data/valhalla/kirov.osm.pbf"
 MBTILES="data/tiles/kirov.mbtiles"                 # внутр. контейнера: /data/kirov.mbtiles
 TMP_CROP="data/tiles/kirov-oblast-crop.osm.pbf"
@@ -77,6 +93,7 @@ if [[ "$FORCE" -eq 0 && -s "$VALHALLA_PBF" && -s "$MBTILES" ]]; then
 fi
 
 echo "==> [2/5] Скачивание выгрузки OSM (если ещё не скачана)"
+echo "Исходный PBF: $SRC_PBF"
 if [[ ! -s "$SRC_PBF" ]]; then
   if command -v curl >/dev/null 2>&1; then
     curl -fL -C - -o "$SRC_PBF.part" "$SRC_URL"
@@ -95,7 +112,12 @@ if [[ ! -s "$SRC_PBF" ]]; then
   fi
 fi
 
-echo "==> [3/5] Обрезка до Кировской области ($BBOX) и фильтрация военных объектов"
+echo "==> [3/5] Очистка кэша Valhalla, обрезка PBF и права"
+# valhalla_tiles/ (распакованный каталог) от прерванного запуска заставляет Valhalla пропустить
+# сборку из PBF и упасть с "Couldn't find usable tiles". valhalla_tiles.tar при этом НЕ удаляем:
+# если он целый, Valhalla просто распакует его заново.
+rm -rf data/valhalla/valhalla_tiles data/valhalla/valhalla.json \
+       data/valhalla/elevation_data data/valhalla/*.tmp data/valhalla/duplicateways.txt
 # Контейнер видит весь ./data как /data, поэтому пути внутри — абсолютные от /data.
 if ! docker run --rm -v "$PWD/data:/data" iboates/osmium:latest \
       extract -b "$BBOX" "/$SRC_PBF" -o "/$TMP_CROP" --overwrite; then
@@ -111,32 +133,45 @@ docker run --rm -v "$PWD/data:/data" iboates/osmium:latest \
   nwr/man_made=bunker nwr/man_made=military nwr/military=trench \
   -o "/$TMP_CLEAN" --overwrite
 
+# Источник может совпадать с выходом (уже готовый kirov.osm.pbf): обрезка идёт в TMP_CROP,
+# поэтому исходник не пострадает. Обновляем выход атомарно.
+if [[ "$SRC_PBF" == "$VALHALLA_PBF" ]]; then
+  echo "    источник уже kirov.osm.pbf — обновляю его из свежего выреза"
+fi
 cp "$TMP_CLEAN" "$VALHALLA_PBF.tmp"
 mv "$VALHALLA_PBF.tmp" "$VALHALLA_PBF"
 chmod 644 "$VALHALLA_PBF"
+# Контейнер valhalla работает от UID 59999 и должен распаковать/дописать граф в data/valhalla.
+chmod 755 data/valhalla
+if [[ "$(id -u)" == "0" ]]; then
+  chown -R 59999:59999 data/valhalla
+  echo "    права data/valhalla → 59999:59999"
+else
+  echo "    не root: права на data/valhalla не менялись (при ошибках записи запустите скрипт через sudo)"
+fi
 
-echo "==> [4/5] Сборка векторных тайлов $MBTILES (zoom 8..14, город)"
+echo "==> [4/5] Сборка векторных тайлов $MBTILES (zoom 5..14)"
 cat > data/tiles/config-kirov.json <<'EOF'
 {
   "layers": {
-    "water":          { "minzoom": 8,  "maxzoom": 14 },
-    "waterway":       { "minzoom": 8,  "maxzoom": 14 },
-    "landcover":      { "minzoom": 8,  "maxzoom": 14 },
+    "water":          { "minzoom": 5,  "maxzoom": 14 },
+    "waterway":       { "minzoom": 6,  "maxzoom": 14 },
+    "landcover":      { "minzoom": 6,  "maxzoom": 14 },
     "landuse":        { "minzoom": 9,  "maxzoom": 14 },
     "park":           { "minzoom": 8,  "maxzoom": 14 },
     "building":       { "minzoom": 13, "maxzoom": 14 },
-    "transportation": { "minzoom": 6,  "maxzoom": 14, "simplify_below": 13, "simplify_level": 0.0003 },
-    "place":          { "minzoom": 6,  "maxzoom": 14 }
+    "transportation": { "minzoom": 5,  "maxzoom": 14, "simplify_below": 13, "simplify_level": 0.0003 },
+    "place":          { "minzoom": 5,  "maxzoom": 14 }
   },
   "settings": {
-    "minzoom": 8,
+    "minzoom": 5,
     "maxzoom": 14,
     "basezoom": 14,
     "include_ids": false,
     "compress": "gzip",
-    "name": "Kirov",
+    "name": "Kirov Oblast",
     "version": "1.1",
-    "description": "Kirov + 7km without military features"
+    "description": "Kirov Oblast without military features"
   }
 }
 EOF
@@ -168,7 +203,7 @@ function node_function()
     Layer("place", false)
     Attribute("class", place)
     Attribute("name", Find("name"))
-    MinZoom(place == "city" and 8 or (place == "town" and 9 or 11))
+    MinZoom(place == "city" and 5 or (place == "town" and 7 or 10))
   end
 end
 
@@ -180,9 +215,9 @@ function way_function()
     Layer("transportation", false)
     Attribute("class", highway)
     if highway == "motorway" or highway == "trunk" or highway == "primary" then
-      MinZoom(6)
+      MinZoom(5)
     elseif highway == "secondary" or highway == "tertiary" then
-      MinZoom(9)
+      MinZoom(8)
     else
       MinZoom(11)
     end
@@ -199,7 +234,7 @@ function way_function()
   if waterway == "river" or waterway == "stream" or waterway == "canal" then
     Layer("waterway", false)
     Attribute("class", waterway)
-    MinZoom(waterway == "river" and 8 or 11)
+    MinZoom(waterway == "river" and 6 or 11)
   end
 
   if IsClosed() then
@@ -211,11 +246,11 @@ function way_function()
     if natural == "water" or waterway == "riverbank" or landuse == "reservoir" or landuse == "basin" then
       Layer("water", true)
       Attribute("class", "lake")
-      MinZoom(8)
+      MinZoom(6)
     elseif natural == "wood" or landuse == "forest" then
       Layer("landcover", true)
       Attribute("class", "wood")
-      MinZoom(8)
+      MinZoom(6)
     elseif landuse == "grass" or landuse == "meadow" or natural == "grassland" then
       Layer("landcover", true)
       Attribute("class", "grass")
@@ -238,17 +273,19 @@ EOF
 # Вход в /srv (data/tiles), выход — в /out (весь data): временный файл пишем рядом с итоговым,
 # чтобы запись была атомарной (mv в пределах одной файловой системы).
 rm -f "$MBTILES.tmp"
-docker run --rm -v "$PWD/data/tiles:/srv" -v "$PWD/data:/out" ghcr.io/systemed/tilemaker:master \
-  --input /srv/kirov-oblast-clean.osm.pbf \
-  --output /out/tiles/kirov.mbtiles.tmp \
+# Вход — очищенный PBF, конфиг/процессор — из data/tiles, выход — data/tiles (контейнер tiles
+# монтирует ./data/tiles:/data и ищет /data/kirov.mbtiles).
+docker run --rm \
+  -v "$PWD/data/tiles:/srv:ro" \
+  -v "$PWD/data/tiles:/out" \
+  ghcr.io/systemed/tilemaker:master \
+  --input "/srv/$(basename "$TMP_CLEAN")" \
+  --output /out/kirov.mbtiles.tmp \
   --config /srv/config-kirov.json \
   --process /srv/process-kirov.lua \
+  --skip-integrity \
   --threads 2
 
-if [[ ! -s "$MBTILES.tmp" ]]; then
-  echo "tilemaker не создал $MBTILES.tmp — смотрите ошибки выше" >&2
-  exit 1
-fi
 mv "$MBTILES.tmp" "$MBTILES"
 chmod 644 "$MBTILES"
 rm -f "$TMP_CROP" "$TMP_CLEAN"

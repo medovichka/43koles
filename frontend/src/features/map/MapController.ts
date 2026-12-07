@@ -19,63 +19,101 @@ import { loadMapLibre } from "./maplibre-loader";
  * другом хосте тайлов).
  */
 export const KIROV_CENTER: LatLng = [58.6035, 49.6679];
-/**
- * Границы камеры — Киров + ~7 км ([south, west], [north, east]). Должны совпадать с BBOX во всех
- * скриптах (setup-map.sh / build-tiles.sh / valhalla-up.sh / init-valhalla.sh): тайлы и граф Valhalla
- * строятся ровно по этому прямоугольнику, за его краем карта была бы пустой.
- */
-export const KIROV_BOUNDS: [[number, number], [number, number]] = [[58.540, 49.551], [58.667, 49.789]];
-export const ROUTE_MIN_ZOOM = 9;
-const DEFAULT_ZOOM = 12;
-/** Весь город помещается на zoom 11; ниже не отдаляем (тайлы города на z5–10 не нужны). */
-const MIN_ZOOM = 11;
+/** Кировская область ([south, west], [north, east]): дальше области карту нельзя ни сдвинуть, ни отдалить. */
+export const KIROV_BOUNDS: [[number, number], [number, number]] = [[55.8, 46.0], [61.3, 54.2]];
+export const ROUTE_MIN_ZOOM = 6;
+const DEFAULT_ZOOM = 11;
 /** В формате [lng, lat] для MapLibre LngLatBounds. */
 const MAX_BOUNDS: [[number, number], [number, number]] = [
   [KIROV_BOUNDS[0][1], KIROV_BOUNDS[0][0]],
   [KIROV_BOUNDS[1][1], KIROV_BOUNDS[1][0]],
 ];
 
+const isDarkTheme = () => document.documentElement.getAttribute("data-theme") !== "light";
+
 /**
- * Tiles/tileserver-gl живёт за прокси по префиксу /tiles/ (Caddy handle_path снимает его перед
- * tileserver-gl). Если какой-то URL в стиле придёт без префикса (/data/..., /styles/...), тайлы
- * попадут в SPA-fallback и карта останется пустой — дописываем префикс на клиенте.
+ * Принудительно ставим текущий origin (https://…) и префикс /tiles/.
+ * tileserver-gl за handle_path не знает про префикс и внешний TLS и отдаёт источники как
+ * http://…/data/… → Mixed Content или SPA-fallback (HTML вместо TileJSON) → чёрная карта.
  */
-export function withTilesPrefix(rawUrl: string): string {
+export function fixTileUrl(rawUrl: string): string {
   try {
     const u = new URL(rawUrl, location.origin);
-    if (u.origin !== location.origin) return rawUrl;                 // внешний TileJSON/тайлы не трогаем
-    if (u.pathname.startsWith("/data/")) return `${u.origin}/tiles${u.pathname}${u.search}`;      // /tiles/data/…
-    if (u.pathname.startsWith("/styles/")) return `${u.origin}/tiles${u.pathname}${u.search}`;    // /tiles/styles/…
+    const sameHost = u.hostname === location.hostname;
+    if (sameHost && (u.pathname.startsWith("/data/") || u.pathname.startsWith("/styles/"))) {
+      return `${location.origin}/tiles${u.pathname}${u.search}`;
+    }
+    if (sameHost && u.protocol !== location.protocol) {
+      return `${location.origin}${u.pathname}${u.search}`;
+    }
     return rawUrl;
   } catch {
     return rawUrl;
   }
 }
 
-/** Загружает стиль и правит URL источников; недоступный/не-JSON стиль → пустая подложка + оверлеи. */
+/** Локальный векторный стиль на случай, если tileserver-gl не отдал style JSON (но отдаёт .pbf). */
+function fallbackVectorStyle(dark: boolean): MapLibreGL.StyleSpecification {
+  const c = dark
+    ? { bg: "#0f1722", wood: "#132920", water: "#102a43", roadMinor: "#2b3749", roadMajor: "#475569", roadMain: "#64748b", bld: "#1e293b" }
+    : { bg: "#f4f5f7", wood: "#d9ead3", water: "#b8d9f0", roadMinor: "#ffffff", roadMajor: "#fca5a5", roadMain: "#cbd5e1", bld: "#dde1e7" };
+  return {
+    version: 8,
+    sources: {
+      kirov: {
+        type: "vector",
+        tiles: [`${location.origin}/tiles/data/kirov/{z}/{x}/{y}.pbf`],
+        minzoom: 5,
+        maxzoom: 14,
+      },
+    },
+    layers: [
+      { id: "bg", type: "background", paint: { "background-color": c.bg } },
+      { id: "wood", type: "fill", source: "kirov", "source-layer": "landcover", filter: ["==", "class", "wood"], paint: { "fill-color": c.wood } },
+      { id: "water", type: "fill", source: "kirov", "source-layer": "water", paint: { "fill-color": c.water } },
+      { id: "waterway", type: "line", source: "kirov", "source-layer": "waterway", paint: { "line-color": c.water, "line-width": 2 } },
+      { id: "building", type: "fill", source: "kirov", "source-layer": "building", minzoom: 13, paint: { "fill-color": c.bld } },
+      { id: "road-minor", type: "line", source: "kirov", "source-layer": "transportation", filter: ["in", "class", "residential", "unclassified", "living_street", "service"], paint: { "line-color": c.roadMinor, "line-width": 1.5 } },
+      { id: "road-major", type: "line", source: "kirov", "source-layer": "transportation", filter: ["in", "class", "secondary", "tertiary"], paint: { "line-color": c.roadMajor, "line-width": 2.5 } },
+      { id: "road-main", type: "line", source: "kirov", "source-layer": "transportation", filter: ["in", "class", "motorway", "trunk", "primary"], paint: { "line-color": c.roadMain, "line-width": 3.5 } },
+    ],
+  } as MapLibreGL.StyleSpecification;
+}
+
+/**
+ * Загружает стиль tileserver-gl и нормализует источники. Для vector-источников TileJSON больше не
+ * используется вовсе: подставляем прямые тайлы /tiles/data/kirov/{z}/{x}/{y}.pbf — так ни http://,
+ * ни отсутствующий префикс не могут сломать карту.
+ */
 async function resolveStyle(): Promise<MapLibreGL.StyleSpecification | string> {
-  const url = styleUrl();
+  if (import.meta.env.VITE_MAP_STYLE) return styleUrl();     // явное переопределение — как есть
   try {
-    const res = await fetch(url, { cache: "no-cache" });
+    const res = await fetch(styleUrl(), { cache: "no-cache" });
     const ct = res.headers.get("content-type") ?? "";
-    if (!res.ok || !ct.includes("json")) return BLANK_STYLE;   // прокси отдал index.html — не стиль
+    if (!res.ok || !ct.includes("json")) return fallbackVectorStyle(isDarkTheme());
     const spec = (await res.json()) as MapLibreGL.StyleSpecification;
     for (const src of Object.values(spec.sources ?? {})) {
-      const s = src as { url?: string; tiles?: string[] };
-      if (s.url && !s.url.startsWith("mbtiles://")) s.url = withTilesPrefix(s.url);
-      if (Array.isArray(s.tiles)) s.tiles = s.tiles.map(withTilesPrefix);
+      const s = src as { type?: string; url?: string; tiles?: string[]; minzoom?: number; maxzoom?: number };
+      if (s.type === "vector") {
+        delete s.url;                                                     // без TileJSON
+        s.tiles = [`${location.origin}/tiles/data/kirov/{z}/{x}/{y}.pbf`];
+        s.minzoom ??= 5;
+        s.maxzoom ??= 14;
+      } else {
+        if (s.url) s.url = fixTileUrl(s.url);
+        if (Array.isArray(s.tiles)) s.tiles = s.tiles.map(fixTileUrl);
+      }
     }
     return spec;
   } catch {
-    return BLANK_STYLE;
+    return fallbackVectorStyle(isDarkTheme());
   }
 }
 
 const styleUrl = (): string => {
   const env = import.meta.env.VITE_MAP_STYLE as string | undefined;
   if (env) return env;
-  const isDark = document.documentElement.getAttribute("data-theme") !== "light";
-  return `/tiles/styles/${isDark ? "kirov-dark" : "kirov-light"}.json`;
+  return `/tiles/styles/${isDarkTheme() ? "kirov-dark" : "kirov-light"}.json`;
 };
 
 /** Пустой стиль для тестов/офлайн-режима (opts.tiles === false). */
@@ -165,10 +203,10 @@ export async function createMapController(el: HTMLElement, opts: MapOptions = {}
     style: initialStyle,
     center: toLngLat(c),
     zoom: opts.zoom ?? DEFAULT_ZOOM,
-    minZoom: MIN_ZOOM,               // на этом зуме видна вся область тайлов; глубже не отдаляем
+    minZoom: 6,                       // на этом зуме видна вся Кировская область, дальше отдалить нельзя
     maxZoom: 18,
-    renderWorldCopies: false,        // без копий мира по горизонтали
-    transformRequest: (reqUrl: string) => ({ url: withTilesPrefix(reqUrl) }),
+    renderWorldCopies: false,         // без копий мира по горизонтали
+    transformRequest: (reqUrl: string) => ({ url: fixTileUrl(reqUrl) }),
     maxBounds: MAX_BOUNDS,
     attributionControl: false,        // без плашек Leaflet/MapLibre: тайлы self-hosted, атрибуция — в README
     // В MapLibre 5 контекстные опции переехали в canvasContextAttributes

@@ -2,6 +2,7 @@ import { For, Show, createEffect, createMemo, createSignal, onCleanup, onMount }
 import { useParams } from "@solidjs/router";
 import { usePageTitle } from "../app/title";
 import { useQueryClient } from "@tanstack/solid-query";
+import { ApiError } from "../shared/api/client";
 import { api, downloadAuthFile } from "../shared/api/session";
 import { qk } from "../shared/api/keys";
 import type { AcpOut, ElevationOut, GeoJsonRoute, GpxUploadOut, RouteOut, RoutingRouteOut } from "../shared/api/types";
@@ -94,6 +95,12 @@ export default function RouteEditorPage() {
           setElev(res.elevation ? { profile: res.elevation.profile, grades_100m: res.elevation.grades_100m ?? [], max_grade_pct: res.elevation.max_grade_pct, ascent_m: res.elevation.ascent_m, descent_m: res.elevation.descent_m, elevation_source: "valhalla" } : null);
         } catch (err) {
           if ((err as { name?: string })?.name === "AbortError") return;
+          // 4xx (точка не у дороги — 422 no_route_near_point, route_out_of_bounds) — это не поломка
+          // сервиса: показываем сообщение и оставляем режим «по дорогам», прямые линии не включаем.
+          if (err instanceof ApiError && err.code !== "routing_unavailable" && err.status < 500) {
+            toast.error(err.message);
+            return;
+          }
           setValhallaDown(true);
           // Сначала переключаем режим (иначе state().mode остаётся "road" и следующий клик снова шлёт запрос → 503),
           // затем синхронизируем prevKey, чтобы смена mode не запустила ещё один проход эффекта.
@@ -104,7 +111,7 @@ export default function RouteEditorPage() {
           setTrack(st.latlngs);
           setDistanceKm(st.distanceKm);
           setElev(null);
-          toast.info("Valhalla не запущена — редактор переключён на прямые линии");
+          toast.info("Valhalla недоступна — редактор переключён на прямые линии");
         } finally {
           setRoutingBusy(false);
         }
@@ -122,22 +129,30 @@ export default function RouteEditorPage() {
   });
 
   onMount(async () => {
-    const c = await createMapController(mapEl, {
-      onMapClick: ([lat, lon]) => {
-        const cur = state();
-        const t = tool();
-        if (t === "waypoint") {
-          const res = addWaypoint(cur, lat, lon);
-          if (res.rejected === "limit") toast.error(`Максимум ${MAX_WAYPOINTS} опорных точек`);
-          else if (!res.rejected) commitState(res.state);
-        } else {
-          const res = addControlPoint(cur, t, lat, lon);
-          if (!res.rejected) commitState(res.state);
-        }
-      },
-    });
-    if (disposed) { c.destroy(); return; }
-    setMapCtrl(c);
+    try {
+      const c = await createMapController(mapEl, {
+        onMapClick: ([lat, lon]) => {
+          const cur = state();
+          const t = tool();
+          if (t === "waypoint") {
+            const res = addWaypoint(cur, lat, lon);
+            if (res.rejected === "limit") toast.error(`Максимум ${MAX_WAYPOINTS} опорных точек`);
+            else if (!res.rejected) commitState(res.state);
+          } else {
+            const res = addControlPoint(cur, t, lat, lon);
+            if (!res.rejected) commitState(res.state);
+          }
+        },
+      });
+      if (disposed) { c.destroy(); return; }
+      setMapCtrl(c);
+      // Контейнер меняет размер (сайдбар, поворот экрана): без этого canvas остаётся 0×0 и карта «пустая»
+      const ro = new ResizeObserver(() => c.invalidateSize());
+      ro.observe(mapEl);
+      onCleanup(() => ro.disconnect());
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Не удалось инициализировать карту (проверьте WebGL)");
+    }
   });
 
   createEffect(() => {

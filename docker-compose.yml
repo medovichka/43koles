@@ -51,10 +51,17 @@ services:
       - ./data/valhalla:/custom_files
     environment:
       serve_tiles: "True"
-      use_tiles_ignore_pbf: "True"
+      # False: если valhalla_tiles/ пустая/битая, Valhalla ПЕРЕСОБЕРЁТ граф из kirov.osm.pbf,
+      # а не попытается грузить пустой каталог и упасть с "Couldn't find usable tiles".
+      use_tiles_ignore_pbf: "False"
       build_tar: "True"
-      # Высоты для /height: образ скачивает SRTM/DEM и пишет их в тайлы (иначе набор высоты = 0/None).
-      build_elevation: "True"
+      # Админ-данные и таймзоны уже есть в графе; их пересборка на старте — лишние минуты и запись в каталог.
+      build_admins: "False"
+      build_time_zones: "False"
+      # Высоты Valhalla НЕ собирает: скачивание SRTM .hgt часто виснет/падает ("Corrupt elevation data")
+      # и блокирует старт графа. Бэкенд берёт высоты через Open-Meteo Elevation API (fallback),
+      # а при наличии DEM в тайлах — из Valhalla. Граф области собирается за 1–2 минуты.
+      build_elevation: "False"
     healthcheck:
       test: ["CMD-SHELL", "curl -sf http://localhost:8002/status || exit 1"]
       interval: 15s

@@ -23,7 +23,7 @@ from app.geo.gpx import GeoError, TrackPoint, clean_points, parse_gpx, to_gpx_xm
 from app.geo.locate import locate_on_track
 from app.geo.simplify import douglas_peucker
 from app.integrations.open_meteo import WeatherUnavailable, get_weather_provider
-from app.integrations.valhalla import RoutingEngine, RoutingUnavailable
+from app.integrations.valhalla import RoutingEngine, RoutingPathNotFound, RoutingUnavailable
 from app.modules.files.service import FileService
 from app.modules.routes import policies
 from app.modules.routes.repository import RouteRepository
@@ -54,7 +54,7 @@ class RoutesService:
         heights: list[float | None] | None = None
         try:
             heights = await self.engine.heights(sample)
-        except RoutingUnavailable as exc:
+        except (RoutingUnavailable, RoutingPathNotFound) as exc:
             log.warning("elevation_unavailable", extra={"error": str(exc)})
         if not heights or all(h is None for h in heights):
             # Valhalla без SRTM (build_elevation не включён) — резервный источник высот
@@ -70,7 +70,7 @@ class RoutesService:
         coords = douglas_peucker([(p.lat, p.lon) for p in points], 5.0)
         try:
             result = await self.engine.match(coords, profile)
-        except RoutingUnavailable as exc:
+        except (RoutingUnavailable, RoutingPathNotFound) as exc:
             log.warning("surface_unavailable", extra={"error": str(exc)})
             warnings.append("surface_unavailable")
             return None

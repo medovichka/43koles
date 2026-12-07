@@ -36,6 +36,14 @@ class RoutingUnavailable(Exception):
     """Valhalla недоступна/вернула ошибку — вызывающий код деградирует (прямые линии, без высот/покрытия)."""
 
 
+class RoutingPathNotFound(Exception):
+    """Valhalla ответила 4xx: нет дороги рядом с точкой или нет пути между точками.
+
+    Это ошибка данных запроса, а не поломка сервиса: нельзя ни отдавать 503, ни переключать
+    клиент на прямые линии — пользователю нужно подвинуть точку ближе к дороге.
+    """
+
+
 @dataclass
 class RouteResult:
     coordinates: list[tuple[float, float]]   # [(lat, lon)]
@@ -172,7 +180,7 @@ class ValhallaClient:
         if resp.status_code >= 500:
             raise RoutingUnavailable(f"valhalla {path}: HTTP {resp.status_code}")
         if resp.status_code >= 400:
-            raise RoutingUnavailable(f"valhalla {path}: {resp.text[:200]}")
+            raise RoutingPathNotFound(f"valhalla {path}: {resp.text[:200]}")
         data = resp.json()
         return data if isinstance(data, dict) else {}
 

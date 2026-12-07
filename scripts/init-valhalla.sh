@@ -17,7 +17,7 @@ OUT="$DATA/kirov.osm.pbf"
 SRC="$DATA/volga-fed-district-latest.osm.pbf"
 CROP="$DATA/kirov-crop.osm.pbf"
 URL="https://download.geofabrik.de/russia/volga-fed-district-latest.osm.pbf"
-BBOX="49.551,58.540,49.789,58.667"   # Киров + ~7 км: единый bbox с build-tiles.sh и KIROV_BOUNDS
+BBOX="46.0,55.8,54.2,61.3"   # Кировская область: единый bbox с build-tiles.sh и KIROV_BOUNDS
 
 mkdir -p "$DATA"
 
