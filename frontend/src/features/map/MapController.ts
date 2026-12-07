@@ -20,9 +20,13 @@ import { loadMapLibre } from "./maplibre-loader";
  */
 export const KIROV_CENTER: LatLng = [58.6035, 49.6679];
 /** Кировская область ([south, west], [north, east]): дальше области карту нельзя ни сдвинуть, ни отдалить. */
-export const KIROV_BOUNDS: [[number, number], [number, number]] = [[55.8, 46.0], [61.3, 54.2]];
+/**
+ * 4 точки = bbox сборки тайлов (46.0,55.8,54.2,61.3) в порядке MapLibre [lat, lon]:
+ * [[S,W],[N,E]]. Должны совпадать с BBOX в scripts/setup-map.sh и с metadata.bounds MBTiles.
+ */
+export const KIROV_BOUNDS: [[number, number], [number, number]] = [[58.540, 49.551], [58.667, 49.789]];
 export const ROUTE_MIN_ZOOM = 6;
-const DEFAULT_ZOOM = 11;
+const DEFAULT_ZOOM = 12;
 /** В формате [lng, lat] для MapLibre LngLatBounds. */
 const MAX_BOUNDS: [[number, number], [number, number]] = [
   [KIROV_BOUNDS[0][1], KIROV_BOUNDS[0][0]],
@@ -113,7 +117,9 @@ async function resolveStyle(): Promise<MapLibreGL.StyleSpecification | string> {
 const styleUrl = (): string => {
   const env = import.meta.env.VITE_MAP_STYLE as string | undefined;
   if (env) return env;
-  return `/tiles/styles/${isDarkTheme() ? "kirov-dark" : "kirov-light"}.json`;
+  // style.json, а не kirov-dark.json: по .json tileserver-gl отдаёт СВОЙ растровый TileJSON
+  // (format:"png"), который без GPU рендерится чёрным. Наш vector-стиль лежит на .../style.json.
+  return `/tiles/styles/${isDarkTheme() ? "kirov-dark" : "kirov-light"}/style.json`;
 };
 
 /** Пустой стиль для тестов/офлайн-режима (opts.tiles === false). */
@@ -203,7 +209,7 @@ export async function createMapController(el: HTMLElement, opts: MapOptions = {}
     style: initialStyle,
     center: toLngLat(c),
     zoom: opts.zoom ?? DEFAULT_ZOOM,
-    minZoom: 6,                       // на этом зуме видна вся Кировская область, дальше отдалить нельзя
+    minZoom: 11,                      // весь Киров в кадре; глубже не отдаляем
     maxZoom: 18,
     renderWorldCopies: false,         // без копий мира по горизонтали
     transformRequest: (reqUrl: string) => ({ url: fixTileUrl(reqUrl) }),

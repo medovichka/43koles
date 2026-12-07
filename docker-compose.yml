@@ -151,8 +151,13 @@ services:
   proxy:
     image: caddy:latest
     restart: unless-stopped
+    # Единственный Caddy: терминирует TLS для 43kolesa.vanek2006.ru и отдаёт SPA + /api + /tiles.
+    # Внешнего Caddy на хосте нет (домен резолвится на 85.93.50.180, а 80/443 никем не слушаются),
+    # поэтому слушаем их сами и сами выпускаем Let's Encrypt.
     ports:
-      - "127.0.0.1:8091:80"   # внешний Caddy: https://43kolesa.… → 127.0.0.1:8091
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"   # HTTP/3
     environment:
       SITE_ADDRESS: "43kolesa.vanek2006.ru"
     volumes:

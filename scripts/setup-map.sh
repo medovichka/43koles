@@ -17,7 +17,7 @@ command -v docker >/dev/null || { echo "Требуется docker" >&2; exit 1; 
 
 # Кировская область (west,south,east,north). Должна совпадать с KIROV_BOUNDS в MapController.ts
 # и помещаться в K43_ROUTING_BOUNDS (44.0,54.5,56.0,62.5).
-BBOX="46.0,55.8,54.2,61.3"
+BBOX="49.616,58.576,49.724,58.631"   # Киров + ~3 км (центр 58.6035,49.6679)
 SRC_URL="https://download.geofabrik.de/russia/volga-fed-district-latest.osm.pbf"
 # Ищем исходник самостоятельно: любой *.osm.pbf в data/valhalla, data/osm-full или корне data.
 # Уже обрезанный kirov.osm.pbf тоже подойдёт — повторная обрезка по тому же bbox безвредна.
@@ -43,11 +43,22 @@ TMP_CLEAN="data/tiles/kirov-oblast-clean.osm.pbf"
 
 mkdir -p data/valhalla data/tiles data/tiles/styles
 
-echo "==> [1/5] Конфиг и стили tileserver-gl"
+echo "==> [1/5] Конфиг, шрифты и стили tileserver-gl"
+# Глифы (подписи на карте): tileserver-gl отдаёт их из /data/fonts. Без них symbol-слои
+# не рендерятся — карта остаётся без названий улиц и городов.
+mkdir -p data/tiles/fonts
+if ! ls data/tiles/fonts/*/ >/dev/null 2>&1; then
+  echo "    скачиваю шрифты Noto Sans (с кириллицей)..."
+  curl -fL --retry 3 -o data/tiles/fonts/noto-sans.zip \
+    "https://github.com/openmaptiles/fonts/releases/download/v2.0/noto-sans.zip"
+  python3 -c "import zipfile; zipfile.ZipFile('data/tiles/fonts/noto-sans.zip').extractall('data/tiles/fonts')"
+  rm -f data/tiles/fonts/noto-sans.zip
+fi
+
 # Пути внутри config.json — от корня /data (туда смонтирован ./data/tiles).
 cat > data/tiles/config.json <<'EOF'
 {
-  "options": { "paths": { "styles": "/data/styles", "mbtiles": "/data" } },
+  "options": { "paths": { "styles": "/data/styles", "mbtiles": "/data", "fonts": "/data/fonts" } },
   "styles": {
     "kirov-light": { "style": "kirov-light.json" },
     "kirov-dark":  { "style": "kirov-dark.json" }
@@ -64,6 +75,7 @@ write_style() {
 {
   "version": 8,
   "name": "$(basename "$file" .json)",
+  "glyphs": "/tiles/fonts/{fontstack}/{range}.pbf",
   "sources": { "kirov": { "type": "vector", "url": "mbtiles://{kirov}" } },
   "layers": [
     { "id": "bg", "type": "background", "paint": { "background-color": "$bg" } },
@@ -78,7 +90,26 @@ write_style() {
     { "id": "road-minor", "type": "line", "source": "kirov", "source-layer": "transportation", "filter": ["in", "class", "residential", "unclassified", "living_street", "service"], "paint": { "line-color": "$minor", "line-width": ["interpolate", ["linear"], ["zoom"], 11, 1, 16, 4] } },
     { "id": "road-major", "type": "line", "source": "kirov", "source-layer": "transportation", "filter": ["in", "class", "secondary", "tertiary"], "paint": { "line-color": "$major", "line-width": ["interpolate", ["linear"], ["zoom"], 8, 0.9, 15, 5] } },
     { "id": "road-main", "type": "line", "source": "kirov", "source-layer": "transportation", "filter": ["in", "class", "motorway", "trunk", "primary"], "paint": { "line-color": "$main", "line-width": ["interpolate", ["linear"], ["zoom"], 5, 1.0, 15, 7] } },
-    { "id": "rail", "type": "line", "source": "kirov", "source-layer": "transportation", "filter": ["==", "class", "rail"], "paint": { "line-color": "$rail", "line-dasharray": [4, 4], "line-width": 1.1 } }
+    { "id": "rail", "type": "line", "source": "kirov", "source-layer": "transportation", "filter": ["==", "class", "rail"], "paint": { "line-color": "$rail", "line-dasharray": [4, 4], "line-width": 1.1 } },
+    { "id": "place-city", "type": "symbol", "source": "kirov", "source-layer": "place", "minzoom": 6,
+      "filter": ["in", ["get", "class"], ["literal", ["city", "town"]]],
+      "layout": { "text-field": ["get", "name"], "text-font": ["Noto Sans Bold"], "text-size": ["interpolate", ["linear"], ["zoom"], 6, 12, 12, 17], "text-anchor": "bottom" },
+      "paint": { "text-color": "#ffffff", "text-halo-color": "#000000", "text-halo-width": 2 } },
+    { "id": "place-village", "type": "symbol", "source": "kirov", "source-layer": "place", "minzoom": 9,
+      "filter": ["in", ["get", "class"], ["literal", ["village", "hamlet", "suburb"]]],
+      "layout": { "text-field": ["get", "name"], "text-font": ["Noto Sans Regular"], "text-size": 11 },
+      "paint": { "text-color": "#ffffff", "text-halo-color": "#000000", "text-halo-width": 1.6 } },
+    { "id": "road-labels", "type": "symbol", "source": "kirov", "source-layer": "transportation", "minzoom": 13,
+      "filter": ["in", ["get", "class"], ["literal", ["motorway", "trunk", "primary", "secondary", "tertiary", "residential", "unclassified"]]],
+      "layout": { "symbol-placement": "line", "text-field": ["coalesce", ["get", "name"], ""], "text-font": ["Noto Sans Regular"], "text-size": 10, "symbol-spacing": 350 },
+      "paint": { "text-color": "#ffffff", "text-halo-color": "#000000", "text-halo-width": 1.4 } },
+    { "id": "poi-labels", "type": "symbol", "source": "kirov", "source-layer": "poi", "minzoom": 13,
+      "layout": {
+        "text-field": ["concat", ["match", ["get", "class"], "shop", "● ", "food", "☕ ", "fuel", "⛽ ", "pharmacy", "✚ ", "bank", "₽ ", "parking", "🅿 ", "hospital", "✚ ", "education", "🎓 ", "hotel", "🛏 ", "sport", "⚽ ", "bike", "🚲 ", ""], ["get", "name"]],
+        "text-font": ["Noto Sans Regular"], "text-size": 10, "text-anchor": "top",
+        "text-optional": true, "text-max-width": 9, "text-allow-overlap": false
+      },
+      "paint": { "text-color": "#ffffff", "text-halo-color": "#000000", "text-halo-width": 1.3 } }
   ]
 }
 EOF
@@ -154,19 +185,20 @@ echo "==> [4/5] Сборка векторных тайлов $MBTILES (zoom 5..1
 cat > data/tiles/config-kirov.json <<'EOF'
 {
   "layers": {
-    "water":          { "minzoom": 5,  "maxzoom": 14 },
-    "waterway":       { "minzoom": 6,  "maxzoom": 14 },
-    "landcover":      { "minzoom": 6,  "maxzoom": 14 },
-    "landuse":        { "minzoom": 9,  "maxzoom": 14 },
-    "park":           { "minzoom": 8,  "maxzoom": 14 },
-    "building":       { "minzoom": 13, "maxzoom": 14 },
-    "transportation": { "minzoom": 5,  "maxzoom": 14, "simplify_below": 13, "simplify_level": 0.0003 },
-    "place":          { "minzoom": 5,  "maxzoom": 14 }
+    "water":          { "minzoom": 5,  "maxzoom": 16 },
+    "waterway":       { "minzoom": 6,  "maxzoom": 16 },
+    "landcover":      { "minzoom": 6,  "maxzoom": 16 },
+    "landuse":        { "minzoom": 9,  "maxzoom": 16 },
+    "park":           { "minzoom": 8,  "maxzoom": 16 },
+    "building":       { "minzoom": 13, "maxzoom": 16 },
+    "transportation": { "minzoom": 5,  "maxzoom": 16, "simplify_below": 13, "simplify_level": 0.0003 },
+    "place":          { "minzoom": 5,  "maxzoom": 16 },
+    "poi":            { "minzoom": 13, "maxzoom": 16 }
   },
   "settings": {
     "minzoom": 5,
-    "maxzoom": 14,
-    "basezoom": 14,
+    "maxzoom": 16,
+    "basezoom": 16,
     "include_ids": false,
     "compress": "gzip",
     "name": "Kirov Oblast",
@@ -178,7 +210,9 @@ EOF
 
 # Lua-обработчик: второй эшелон фильтрации (релейшены, man_made=bunker/military).
 cat > data/tiles/process-kirov.lua <<'EOF'
-node_keys = { "place" }
+-- node_keys: какие узлы вообще попадут в обработчик. Без shop/amenity tilemaker
+-- выбрасывает POI ещё до Lua, и слой poi остаётся пустым.
+node_keys = { "place", "shop", "amenity", "tourism", "leisure", "healthcare" }
 function init_function() end
 function exit_function() end
 
@@ -204,6 +238,36 @@ function node_function()
     Attribute("class", place)
     Attribute("name", Find("name"))
     MinZoom(place == "city" and 5 or (place == "town" and 7 or 10))
+    return
+  end
+
+  -- POI (магазины, кафе, АЗС...): только с z14, иначе карта превратится в кашу из значков.
+  local name = Find("name")
+  if name ~= "" then
+    local kind = ""
+    local shop = Find("shop")
+    local amenity = Find("amenity")
+    local tourism = Find("tourism")
+    local leisure = Find("leisure")
+    local healthcare = Find("healthcare")
+    if shop ~= "" then kind = "shop"
+    elseif amenity == "fuel" then kind = "fuel"
+    elseif amenity == "cafe" or amenity == "restaurant" or amenity == "fast_food" then kind = "food"
+    elseif amenity == "pharmacy" or healthcare ~= "" then kind = "pharmacy"
+    elseif amenity == "bank" or amenity == "atm" then kind = "bank"
+    elseif amenity == "parking" then kind = "parking"
+    elseif amenity == "hospital" or amenity == "clinic" then kind = "hospital"
+    elseif amenity == "school" or amenity == "kindergarten" or amenity == "college" or amenity == "university" then kind = "education"
+    elseif tourism == "hotel" or tourism == "guest_house" or tourism == "hostel" then kind = "hotel"
+    elseif leisure == "sports_centre" or leisure == "fitness_centre" or leisure == "stadium" then kind = "sport"
+    elseif amenity == "bicycle_repair_station" or shop == "bicycle" then kind = "bike"
+    end
+    if kind ~= "" then
+      Layer("poi", false)
+      Attribute("class", kind)
+      Attribute("name", name)
+      MinZoom(13)
+    end
   end
 end
 
@@ -214,6 +278,8 @@ function way_function()
   if highway ~= "" then
     Layer("transportation", false)
     Attribute("class", highway)
+    -- Без этого поля подписи улиц (road-labels) не рендерятся: text-field берёт name.
+    Attribute("name", Find("name"))
     if highway == "motorway" or highway == "trunk" or highway == "primary" then
       MinZoom(5)
     elseif highway == "secondary" or highway == "tertiary" then
@@ -272,7 +338,9 @@ EOF
 
 # Вход в /srv (data/tiles), выход — в /out (весь data): временный файл пишем рядом с итоговым,
 # чтобы запись была атомарной (mv в пределах одной файловой системы).
-rm -f "$MBTILES.tmp"
+# ВАЖНО: tilemaker считает --output КАТАЛОГОМ, если имя не оканчивается на .mbtiles.
+# Поэтому пишем прямо в kirov.mbtiles (не «kirov.mbtiles.tmp» — иначе получается папка).
+rm -rf "$MBTILES" "$MBTILES.tmp"
 # Вход — очищенный PBF, конфиг/процессор — из data/tiles, выход — data/tiles (контейнер tiles
 # монтирует ./data/tiles:/data и ищет /data/kirov.mbtiles).
 # --store: сброс промежуточных структур на диск — сборка области не падает по OOM
@@ -282,7 +350,7 @@ docker run --rm \
   -v "$PWD/data/tiles:/srv" \
   ghcr.io/systemed/tilemaker:master \
   --input "/srv/$(basename "$TMP_CLEAN")" \
-  --output /srv/kirov.mbtiles.tmp \
+  --output /srv/kirov.mbtiles \
   --config /srv/config-kirov.json \
   --process /srv/process-kirov.lua \
   --store /srv/store \
@@ -290,19 +358,32 @@ docker run --rm \
   --threads 2
 rm -rf data/tiles/store
 
-if [[ -d "$MBTILES.tmp" || ! -s "$MBTILES.tmp" ]]; then
-  echo "tilemaker не создал $MBTILES.tmp — смотрите ошибки выше" >&2
+if [[ -d "$MBTILES" || ! -s "$MBTILES" ]]; then
+  echo "tilemaker не создал файл $MBTILES (каталог или пусто) — смотрите ошибки выше" >&2
+  rm -rf "$MBTILES"
   exit 1
 fi
 # tileserver-gl v4.10 на не-SQLite файле пишет "Not valid PMTiles file" и падает.
-if command -v file >/dev/null 2>&1 && ! file -b "$MBTILES.tmp" | grep -q "SQLite"; then
-  echo "ОШИБКА: $MBTILES.tmp — не SQLite/MBTiles ($(file -b "$MBTILES.tmp"))" >&2
+if command -v file >/dev/null 2>&1 && ! file -b "$MBTILES" | grep -q "SQLite"; then
+  echo "ОШИБКА: $MBTILES — не SQLite/MBTiles ($(file -b "$MBTILES"))" >&2
   echo "        Скорее всего tilemaker убит по OOM. Перезапустите ./scripts/setup-map.sh --force" >&2
   exit 1
 fi
-mv "$MBTILES.tmp" "$MBTILES"
 chmod 644 "$MBTILES"
 echo "    готово: $(ls -lh "$MBTILES" | awk '{print $5}')  $MBTILES"
+
+# tilemaker пишет bounds=0,0,0,0 — tileserver-gl тогда не знает покрытие и на отдалении
+# отдаёт пустоту. Проставляем bbox сборки (W,S,E,N) и центр, чтобы данные были самодостаточны.
+python3 - "$MBTILES" "$BBOX" <<'PY'
+import sqlite3, sys
+path, bbox = sys.argv[1], sys.argv[2]
+w, s_, e, n = bbox.split(",")
+db = sqlite3.connect(path)
+db.execute("UPDATE metadata SET value=? WHERE name='bounds'", (f"{w},{s_},{e},{n}",))
+db.execute("UPDATE metadata SET value=? WHERE name='center'", (f"{(float(w)+float(e))/2:.4f},{(float(s_)+float(n))/2:.4f},9",))
+db.commit(); db.close()
+print("    metadata.bounds =", f"{w},{s_},{e},{n}")
+PY
 rm -f "$TMP_CROP" "$TMP_CLEAN"
 
 echo "==> [5/5] Перезапуск tiles (если стек поднят) и проверка"

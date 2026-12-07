@@ -1,16 +1,14 @@
-# Caddy внутри контейнера proxy.
-#
-# HTTPS терминирует ХОСТОВЫЙ Caddy (43kolesa.vanek2006.ru → 127.0.0.1:8091), поэтому здесь
-# auto_https off и только :80. Иначе внутренний Caddy сам редиректит HTTP→HTTPS на себя же,
-# а хостовый — снова на него: бесконечный цикл (ERR_TOO_MANY_REDIRECTS).
+# Caddy: терминирует TLS для 43kolesa.vanek2006.ru, отдаёт SPA, проксирует /api и /tiles.
+# Внешнего Caddy на хосте нет — порты 80/443 открыты нами (docker-compose.yml, сервис proxy).
 {
-auto_https off
+email admin@43kolesa.ru
 }
 
-:80 {
+43kolesa.vanek2006.ru {
 encode zstd gzip
 
 header {
+Strict-Transport-Security "max-age=31536000; includeSubDomains"
 X-Content-Type-Options "nosniff"
 X-Frame-Options "DENY"
 Referrer-Policy "strict-origin-when-cross-origin"
@@ -20,7 +18,7 @@ Permissions-Policy "geolocation=(self), camera=(), microphone=()"
 @internal path /healthz /readyz /metrics
 respond @internal 404
 
-# SSE уведомлений: без буферизации, иначе события приходят пачками и с задержкой.
+# SSE уведомлений: без буферизации
 handle /api/v1/users/me/notifications/stream {
 reverse_proxy api:8000 {
 flush_interval -1
@@ -46,13 +44,20 @@ header Content-Security-Policy "default-src 'none'"
 file_server
 }
 
-# Self-hosted тайлы (tileserver-gl): handle_path снимает /tiles перед проксированием.
-handle_path /tiles/* {
-reverse_proxy tiles:8080
-header Cache-Control "public, max-age=86400"
-}
+	# Шрифты (glyphs): tileserver-gl переписывает их в абсолютный /fonts/... (без /tiles),
+	# поэтому проксируем по этому пути — иначе вместо глифов уходит SPA и подписи не рисуются.
+	handle /fonts/* {
+		reverse_proxy tiles:8080
+		header Cache-Control "public, max-age=604800"
+	}
 
-# SPA: любой маршрут отдаёт index.html, роутер SolidJS разбирается сам.
+	# Self-hosted тайлы: handle_path снимает /tiles перед проксированием.
+	handle_path /tiles/* {
+		reverse_proxy tiles:8080
+		header Cache-Control "public, max-age=86400"
+	}
+
+# SPA fallback
 handle {
 root * /srv/frontend
 try_files {path} /index.html
