@@ -9,7 +9,7 @@ import { toApiQuery, type BoardFilters } from "./filters";
 export const PAGE_SIZE = 20;
 
 export function useDictionaries() {
-  return createQuery(() => ({ queryKey: qk.dictionaries, queryFn: ({ signal }) => api.get<Dictionaries>("/dictionaries", { auth: false, signal }), staleTime: 60 * 60_000 }));
+  return createQuery(() => ({ queryKey: qk.dictionaries, queryFn: ({ signal }) => api.get<Dictionaries>("/dictionaries", { auth: false, signal }),  }));
 }
 
 /**
@@ -23,7 +23,6 @@ export function useBoardQuery(filters: Accessor<BoardFilters>) {
     queryFn: ({ pageParam, signal }) => api.get<Page<EventCard>>("/events", { query: { ...toApiQuery(filters()), cursor: pageParam, limit: PAGE_SIZE }, signal }),
     initialPageParam: undefined as string | undefined,
     getNextPageParam: (last: Page<EventCard>) => last.next_cursor ?? undefined,
-    staleTime: 2 * 60_000,
     placeholderData: keepPreviousData,
   }));
 }
@@ -47,9 +46,8 @@ export function useToggleFavorite() {
       toast.error(err instanceof Error ? err.message : "Не удалось изменить избранное");
     },
     onSuccess: () => {
-      // Доска перезапрашивается тоже: фильтр favoritesOnly отдаёт только избранное
-      void qc.invalidateQueries({ queryKey: qk.events.favorites });
-      void qc.invalidateQueries({ queryKey: ["events", "board"] });
+      // Инвалидируем весь префикс ["events"]: доска, карта, избранное и детали показывают is_favorite
+      void qc.invalidateQueries({ queryKey: qk.events.all });
     },
   }));
 }

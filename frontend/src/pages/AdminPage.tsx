@@ -53,6 +53,7 @@ export default function AdminPage() {
       await api.post(`/admin/events/${id}/approve`);
       toast.success("Событие опубликовано");
       void qc.invalidateQueries({ queryKey: qk.admin.all });
+      void qc.invalidateQueries({ queryKey: qk.events.all });   // статус события изменился — сбросить ленту/карту
       void qc.invalidateQueries({ queryKey: qk.events.all });
     } catch (err) { toast.error(err instanceof Error ? err.message : "Ошибка одобрения"); }
   };
@@ -62,6 +63,7 @@ export default function AdminPage() {
       await api.post(`/admin/organizer-applications/${id}/approve`);
       toast.success("Заявка одобрена, роль организатора выдана");
       void qc.invalidateQueries({ queryKey: qk.admin.all });
+      void qc.invalidateQueries({ queryKey: qk.events.all });   // статус события изменился — сбросить ленту/карту
     } catch (err) { toast.error(err instanceof Error ? err.message : "Ошибка одобрения"); }
   };
 
@@ -75,6 +77,7 @@ export default function AdminPage() {
       toast.success("Отклонено");
       setRejectTarget(null); setReason("");
       void qc.invalidateQueries({ queryKey: qk.admin.all });
+      void qc.invalidateQueries({ queryKey: qk.events.all });   // статус события изменился — сбросить ленту/карту
     } catch (err) { toast.error(err instanceof Error ? err.message : "Ошибка отклонения"); }
   };
 
@@ -83,6 +86,7 @@ export default function AdminPage() {
       await api.patch(`/admin/users/${id}`, body);
       toast.success("Пользователь обновлён");
       void qc.invalidateQueries({ queryKey: qk.admin.all });
+      void qc.invalidateQueries({ queryKey: qk.events.all });   // статус события изменился — сбросить ленту/карту
     } catch (err) { toast.error(err instanceof Error ? err.message : "Ошибка обновления"); }
   };
 
@@ -129,6 +133,7 @@ export default function AdminPage() {
       setCreateOpen(false);
       setCEmail(""); setCPass(""); setCLast(""); setCFirst(""); setCCity(""); setCRole("organizer");
       void qc.invalidateQueries({ queryKey: qk.admin.all });
+      void qc.invalidateQueries({ queryKey: qk.events.all });   // статус события изменился — сбросить ленту/карту
     } catch (err) {
       setCErr(err instanceof Error ? err.message : "Ошибка создания");
     } finally {

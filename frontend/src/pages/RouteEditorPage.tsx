@@ -1,7 +1,9 @@
 import { For, Show, createEffect, createMemo, createSignal, onCleanup, onMount } from "solid-js";
 import { useParams } from "@solidjs/router";
 import { usePageTitle } from "../app/title";
+import { useQueryClient } from "@tanstack/solid-query";
 import { api, downloadAuthFile } from "../shared/api/session";
+import { qk } from "../shared/api/keys";
 import type { AcpOut, ElevationOut, GeoJsonRoute, GpxUploadOut, RouteOut, RoutingRouteOut } from "../shared/api/types";
 import { latLngsToLonLats, lonLatsToLatLngs, type LatLng } from "../shared/lib/coords";
 import { formatKm, formatMeters } from "../shared/lib/format";
@@ -23,6 +25,7 @@ import { toast } from "../shared/ui/toast";
 export default function RouteEditorPage() {
   const params = useParams<{ id: string }>();
   usePageTitle("Редактор маршрута");
+  const qc = useQueryClient();
 
   const initial = loadDraft(localStorage, params.id) ?? emptyState("road");
   const history = new History<EditorState>(initial);
@@ -176,6 +179,7 @@ export default function RouteEditorPage() {
       setSavedRoute(out);
       setSavedDirty(false);
       setSavedBanner(true);
+      void qc.invalidateQueries({ queryKey: qk.routes.mine });   // иначе новый маршрут не появлялся в «Дистанциях»
       toast.success(`GPX загружен: ${formatKm(out.distance_km, 1)}`);
     } catch (err) { toast.error(err instanceof Error ? err.message : "Ошибка загрузки GPX"); }
   };
@@ -192,6 +196,7 @@ export default function RouteEditorPage() {
       setSavedRoute(out);
       setSavedDirty(false);
       setSavedBanner(true);
+      void qc.invalidateQueries({ queryKey: qk.routes.mine });
       toast.success(`Маршрут сохранён (${formatKm(out.distance_km, 1)}, набор ${formatMeters(out.ascent_m)})`);
     } catch (err) { toast.error(err instanceof Error ? err.message : "Не удалось сохранить маршрут"); }
     finally { setSaving(false); }

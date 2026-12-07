@@ -78,6 +78,9 @@ def create_app() -> FastAPI:
     settings = get_settings()
     app = FastAPI(
         title="ИС «43Колеса» API", version="1.0.0", lifespan=lifespan,
+        # За TLS-терминирующим Caddy авто-307 на слэш строит Location по внутренней схеме http
+        # и зацикливается с внешним редиректом https (ERR_TOO_MANY_REDIRECTS).
+        redirect_slashes=False,
         docs_url="/api/docs", redoc_url=None, openapi_url="/api/openapi.json",
         dependencies=[Depends(global_rate_limit)],
         description="REST API v1 информационной системы «43Колеса» (OpenAPI 3.1).",

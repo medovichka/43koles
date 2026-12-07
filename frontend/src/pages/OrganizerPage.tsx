@@ -29,7 +29,7 @@ export default function OrganizerPage() {
     queryKey: qk.organizer.events(status()),
     queryFn: ({ pageParam, signal }) => api.get<Page<OrganizerEventListItem>>("/organizer/events", { query: { status: status() ?? undefined, cursor: pageParam, limit: 20 }, signal }),
     initialPageParam: undefined as string | undefined,
-    staleTime: 60_000,
+    refetchOnMount: "always",
     placeholderData: keepPreviousData,   // переключение статуса не мигает скелетоном
     getNextPageParam: (last: Page<OrganizerEventListItem>) => last.next_cursor ?? undefined,
   }));

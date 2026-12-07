@@ -57,6 +57,8 @@ export default function HomePage() {
           <h1>Велособытия Кировской области</h1>
           <p class="text-sm text-muted">Шоссе, МТБ и гравий: гонки, марафоны, бреветы и любительские заезды. Маршруты, погода и регистрация — в одном месте.</p>
         </header>
+        {/* Панель фильтров была импортирована, но не выведена — поэтому на главной не было фильтров */}
+        <FiltersPanel filters={filters()} onChange={setFilters} />
         {/* Попутный контекст для переключателя «Список / Карта» на мобильном */}
         <div class="md:hidden">
           <Segmented label="Режим просмотра" value={view()} onChange={setView} class="w-full"

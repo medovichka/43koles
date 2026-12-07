@@ -20,7 +20,6 @@
   --disc-road: 56 189 248;           /* sky */
   --disc-mtb: 52 211 153;            /* emerald */
   --disc-gravel: 251 191 36;         /* amber */
-  --map-filter: invert(1) hue-rotate(180deg) brightness(0.92) contrast(0.92) saturate(0.7);
 }
 
 /* Высококонтрастная светлая тема «На солнце» */
@@ -43,5 +42,4 @@
   --disc-road: 3 105 161;
   --disc-mtb: 4 120 87;
   --disc-gravel: 146 64 14;
-  --map-filter: none;
 }

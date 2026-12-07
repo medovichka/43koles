@@ -12,6 +12,5 @@ export function useMapQuery(bbox: Accessor<string | null>, filters: Accessor<Boa
     queryFn: ({ signal }) => api.get<MapOut>("/events/map", { query: { ...toApiQuery(filters()), bbox: bbox() ?? undefined }, signal }),
     enabled: !!bbox(),
     placeholderData: keepPreviousData,          // при панорамировании старые маркеры остаются до прихода новых (без мерцания)
-    staleTime: 60_000,
   }));
 }

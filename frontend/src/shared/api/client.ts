@@ -86,7 +86,8 @@ export function createApiClient(cfg: ClientConfig): ApiClient {
     if (opts.form) body = opts.form;
     else if (opts.body !== undefined) { headers["Content-Type"] = "application/json"; body = JSON.stringify(opts.body); }
     try {
-      return await doFetch(`${base}${path}${buildQuery(opts.query)}`, { method, headers, body, signal: opts.signal, credentials: "same-origin" });
+      // cache: "no-cache" — всегда условный запрос с If-None-Match: сервер ответит 304, если ничего не менялось
+      return await doFetch(`${base}${path}${buildQuery(opts.query)}`, { method, headers, body, signal: opts.signal, credentials: "same-origin", cache: "no-cache" });
     } catch (e) {
       if ((e as { name?: string })?.name === "AbortError") throw e;
       throw new ApiError(0, "network_error", "Нет соединения с сервером. Проверьте интернет и повторите.");

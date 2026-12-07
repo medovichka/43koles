@@ -16,7 +16,7 @@
     "noEmit": true,
     "skipLibCheck": true,
     "resolveJsonModule": true,
-    "types": ["vite/client"],
+    "types": ["vite/client", "geojson"],   /* GeoJSON-типы нужны MapLibre-фасаду (раньше приходили через @types/leaflet) */
     "baseUrl": ".",
     "paths": { "@/*": ["src/*"] }
   },

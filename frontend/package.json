@@ -21,15 +21,13 @@
     "@kobalte/core": "^0.13.7",
     "@solidjs/router": "^0.15.3",
     "@tanstack/solid-query": "^5.62.0",
-    "leaflet": "^1.9.4",
-    "leaflet.markercluster": "^1.5.3",
+    "maplibre-gl": "^5.24.1",
     "solid-js": "^1.9.3",
     "uplot": "^1.6.31",
     "valibot": "^1.0.0"
   },
   "devDependencies": {
-    "@types/leaflet": "^1.9.14",
-    "@types/leaflet.markercluster": "^1.5.5",
+    "@types/geojson": "^7946.0.16",
     "@types/node": "^22.20.7",
     "autoprefixer": "^10.4.20",
     "openapi-typescript": "^7.4.4",

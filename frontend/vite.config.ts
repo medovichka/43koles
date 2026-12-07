@@ -4,6 +4,9 @@ import solid from "vite-plugin-solid";
 import { compression } from "vite-plugin-compression2";
 
 const api = process.env.VITE_DEV_API ?? "http://localhost:8000";
+// tileserver-gl в dev-режиме (docker compose up -d tiles публикует 8080). Как и Caddy,
+// снимаем префикс /tiles, чтобы URL стилей/тайлов совпадали с продом.
+const tiles = process.env.VITE_DEV_TILES ?? "http://localhost:8080";
 
 export default defineConfig({
   plugins: [
@@ -19,6 +22,7 @@ export default defineConfig({
       "/files": api,
       "/share": api,
       "/sitemap.xml": api,
+      "/tiles": { target: tiles, rewrite: (p) => p.replace(/^\/tiles/, "") },
     },
   },
   build: {
@@ -29,7 +33,7 @@ export default defineConfig({
       output: {
         // Отдельные чанки: картографический движок и uPlot грузятся только на страницах, где они нужны
         manualChunks(id) {
-          if (id.includes("node_modules/leaflet")) return "map-engine";
+          if (id.includes("node_modules/maplibre-gl")) return "map-engine";   // Leaflet заменён на MapLibre GL
           if (id.includes("node_modules/uplot")) return "chart-engine";
           if (id.includes("node_modules/@tanstack")) return "query";
           if (id.includes("node_modules/@kobalte")) return "kobalte";

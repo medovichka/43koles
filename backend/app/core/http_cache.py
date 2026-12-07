@@ -8,9 +8,12 @@ from typing import Any
 from fastapi import Request, Response
 from fastapi.encoders import jsonable_encoder
 
-PUBLIC_SHORT = "public, max-age=30, stale-while-revalidate=60"
-PUBLIC_5MIN = "public, max-age=300, stale-while-revalidate=60"
+# Динамические данные (лента, карта, погода, результаты) не кэшируем «вслепую»: браузер обязан
+# сверять с сервером, но благодаря ETag получает быстрый 304, если ничего не изменилось.
+PUBLIC_SHORT = "no-cache"
+PUBLIC_5MIN = "no-cache"
 PUBLIC_1H = "public, max-age=3600"
+# Только для неизменяемых сущностей (ревизии маршрутов: правка создаёт новый UUID).
 IMMUTABLE = "public, max-age=86400, immutable"
 
 

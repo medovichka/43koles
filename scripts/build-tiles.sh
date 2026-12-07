@@ -1,5 +1,9 @@
 #!/usr/bin/env bash
-# Полностью автономная сборка self-hosted тайлов «Киров + ~20–25 км» без военных объектов.
+# Полностью автономная сборка self-hosted тайлов «Киров + 7 км» без военных объектов.
+#
+# Замена Leaflet → MapLibre GL: тайлы остаются векторными (PBF), но отдаются в стиле
+# MapLibre (kirov-light.json / kirov-dark.json) с прямым URL тайлов (tiles.mbtiles).
+# MapLibre GL рендерит тайлы через WebGL — это задействует GPU сервера (GTX 750).
 #
 # Источник: data/valhalla/kirov.osm.pbf. Результат: data/tiles/kirov.mbtiles + стили
 # data/tiles/styles/kirov-light.json / kirov-dark.json + data/tiles/config.json (tileserver-gl).
@@ -12,7 +16,7 @@ cd "$(dirname "$0")/.."
 mkdir -p data/tiles/styles
 
 # Исходный PBF берём из data/valhalla/ (там его ждёт Valhalla): подойдёт любая выгрузка,
-# включая volga-fed-district-latest.osm.pbf — границы всё равно обрежем до Киров + ~20 км.
+# включая volga-fed-district-latest.osm.pbf — границы всё равно обрежем до Киров + 7 км.
 PBF_IN="$(find data/valhalla -maxdepth 1 -name '*.osm.pbf' -type f 2>/dev/null | sort | head -n 1 || true)"
 if [[ -z "$PBF_IN" ]]; then
   echo "Не найден *.osm.pbf в data/valhalla/ — положите туда выгрузку (geofabrik/bbbike)" >&2
@@ -20,22 +24,31 @@ if [[ -z "$PBF_IN" ]]; then
 fi
 echo "Исходный PBF: $PBF_IN"
 
-PBF_CROP="data/tiles/kirov-20km.osm.pbf"
+PBF_CROP="data/tiles/kirov-7km.osm.pbf"
 PBF_CLEAN="data/tiles/kirov-clean.osm.pbf"
 
-# 1. Обрезка до Киров + ~20–25 км (bbox: 49.25,58.38,50.08,58.82)
+# 1. Обрезка до Киров + 7 км.
+#    Центр Кирова: 58.6035 N, 49.6679 E. 7 км ≈ 0.063° широты, ~0.117° долготы (на 58.6° N).
+#    bbox = minx,miny,maxx,maxy = 49.551,58.540,49.789,58.667. Должен совпадать с
+#    KIROV_BOUNDS во фронтенде (MapController.ts), иначе камера и тайлы разойдутся.
+BBOX="49.551,58.540,49.789,58.667"   # Киров + ~7 км: единый bbox со setup-map.sh и KIROV_BOUNDS
 docker run --rm -v "$PWD/data:/data" iboates/osmium:latest \
-  extract -b 49.25,58.38,50.08,58.82 "/$PBF_IN" -o "/$PBF_CROP" --overwrite
+  extract -b "$BBOX" "/$PBF_IN" -o "/$PBF_CROP" --overwrite
 
-# 2. Удаление военных объектов по тегам (обычные улицы не трогает)
+# 2. Удаление военных объектов по тегам (обычные улицы не трогает).
+#    Двойная защита: osmium tags-filter режет на уровне PBF, а Lua-обработчик tilemaker
+#    дропает всё, что проскочило (на случай релейшенов-мультиполигонов с military=*).
 docker run --rm -v "$PWD/data:/data" iboates/osmium:latest \
   tags-filter "/$PBF_CROP" -R --invert-match \
   nwr/military nwr/landuse=military nwr/building=military nwr/building=bunker nwr/aeroway=military \
+  nwr/military=base nwr/military=training_area nwr/military=airfield nwr/military=barracks \
+  nwr/military=checkpoint nwr/military=danger_area nwr/military=range nwr/military=naval_base \
+  nwr/man_made=bunker nwr/man_made=military nwr/military=trench \
   -o "/$PBF_CLEAN" --overwrite
 
 # 3. Автономный конфиг tilemaker (без внешних coastline/landcover shapefile).
-# Файлы перезаписываются при каждом запуске: старая команда могла оставить в data/tiles/
-# config-openmaptiles.json из документации tilemaker — его здесь больше нет.
+#    Файлы перезаписываются при каждом запуске: старая команда могла оставить в data/tiles/
+#    config-openmaptiles.json из документации tilemaker — его здесь больше нет.
 cat > data/tiles/config-kirov.json <<'EOF'
 {
   "layers": {
@@ -56,12 +69,13 @@ cat > data/tiles/config-kirov.json <<'EOF'
     "compress": "gzip",
     "name": "Kirov",
     "version": "1.0",
-    "description": "Kirov + 20km without military features"
+    "description": "Kirov + 7km without military features"
   }
 }
 EOF
 
 # 4. Автономный Lua-обработчик tilemaker с жёсткой фильтрацией military=*
+#    (второй эшелон после osmium — ловит релейшены и теги, добавленные позже).
 cat > data/tiles/process-kirov.lua <<'EOF'
 node_keys = { "place" }
 
@@ -80,6 +94,8 @@ local function is_military()
     or Find("building") == "military"
     or Find("building") == "bunker"
     or Find("aeroway") == "military"
+    or Find("man_made") == "bunker"
+    or Find("man_made") == "military"
 end
 
 function node_function()
@@ -157,8 +173,6 @@ end
 EOF
 
 # 5. Сборка MBTiles.
-# • Ошибка «Couldn't open .json config: /srv/config-openmaptiles.json» — старая версия скрипта/команды
-#   из документации tilemaker; здесь передаём собственный config-kirov.json.
 # • --threads 2 обязателен: без него tilemaker поднимает все потоки хоста и на региональной
 #   выгрузке контейнер убивается OOM, оставляя недособранный файл.
 # • Контейнер пишет от root — после сборки возвращаем файл пользователю, иначе tileserver-gl
@@ -177,7 +191,8 @@ if [[ ! -s data/tiles/kirov.mbtiles ]]; then
 fi
 chmod 644 data/tiles/kirov.mbtiles 2>/dev/null || true
 
-# 6. Конфиг и стили tileserver-gl (светлый и тёмный)
+# 6. Конфиг tileserver-gl (светлый и тёмный стиль MapLibre).
+#    Источник данных называется "kirov" — на него ссылаются стили через mbtiles://{kirov}.
 cat > data/tiles/config.json <<'EOF'
 {
   "options": { "paths": { "styles": "/data/styles", "mbtiles": "/data" } },
@@ -191,6 +206,10 @@ cat > data/tiles/config.json <<'EOF'
 }
 EOF
 
+# 7. Стили MapLibre GL (векторные). Каждый стиль самописный, без ссылок на OSM/Carto:
+#    источник — локальный MBTiles, военные объекты из него уже вырезаны.
+#    Имена слоёв (water/transportation/...) совпадают с config-kirov.json — это и есть
+#    source-layer внутри MBTiles. Никаких атрибуций Leaflet/OSM не добавляем.
 write_style() {
   local file="$1" bg="$2" landuse="$3" wood="$4" grass="$5" park="$6" water="$7" building="$8" minor="$9" path="${10}" major="${11}" main="${12}" rail="${13}"
   cat > "$file" <<EOF
@@ -220,11 +239,11 @@ EOF
 write_style data/tiles/styles/kirov-light.json "#f4f5f7" "#eaecef" "#d9ead3" "#e4efe0" "#d5ebd0" "#b8d9f0" "#dde1e7" "#ffffff" "#fde68a" "#fca5a5" "#cbd5e1" "#94a3b8"
 write_style data/tiles/styles/kirov-dark.json  "#0f1722" "#16202e" "#132920" "#152522" "#163024" "#102a43" "#1e293b" "#2b3749" "#475569" "#64748b" "#334155" "#475569"
 
-# 7. Промежуточные PBF можно удалять: они нужны только для сборки
+# 8. Промежуточные PBF можно удалять: они нужны только для сборки
 rm -f "$PBF_CROP" "$PBF_CLEAN"
 
-echo "Готово: data/tiles/kirov.mbtiles и стили созданы."
+echo "Готово: data/tiles/kirov.mbtiles и стили MapLibre созданы."
 echo "Запуск: docker compose up -d tiles   (tileserver-gl перечитывает каталог при старте)"
-# Тайл Кирова: z=12, x=2613, y=1220 (тайлы отдаёт стиль, а не источник данных напрямую).
-echo "Проверка: docker compose exec proxy curl -sI http://tiles:8080/styles/kirov-light/12/2613/1220.png"
-echo "          ожидается HTTP 200 и Content-Type: image/png"
+echo "Проверка стиля:  curl -s http://tiles:8080/styles/kirov-light.json | head -c 200"
+echo "Проверка тайла:  curl -sI http://tiles:8080/data/kirov/12/2613/1220.pbf"
+echo "                ожидается HTTP 200 и Content-Type: application/x-protobuf"

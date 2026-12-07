@@ -103,7 +103,13 @@ function LiveNotifications() {
           signal: ac.signal,
         });
         if (res.status === 401) {
-          await api.refresh().catch(() => null);
+          // Сессия протухла окончательно: гасим её сами, иначе поток переподключается каждую
+          // секунду, пока страница параллельно уводит на вход (лишние запросы и «шторм» 401).
+          const refreshed = await api.refresh().catch(() => null);
+          if (!refreshed) {
+            await logout();
+            return;
+          }
           if (!closed) retryTimer = setTimeout(connect, 1000);
           return;
         }

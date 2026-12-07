@@ -5,7 +5,6 @@ import html
 import json
 import logging
 import uuid
-from dataclasses import asdict
 from datetime import datetime
 from typing import Any
 
@@ -36,7 +35,8 @@ from app.modules.files.service import FileService
 from app.modules.weather.service import WeatherService
 
 log = logging.getLogger(__name__)
-BOARD_TTL, DICT_TTL, MAP_LIMIT, MAP_PREVIEW_LIMIT = 30, 3600, 500, 150
+# BOARD_TTL удалён: лента и карта больше не кэшируются в Valkey (см. board()/map())
+DICT_TTL, MAP_LIMIT, MAP_PREVIEW_LIMIT = 3600, 500, 150
 NON_NULLABLE = {"title", "discipline_id", "format_id", "start_at", "end_at", "timezone", "registration_mode", "waitlist_enabled"}
 TEXT_FIELDS = {"summary", "start_point_name", "start_address", "fee_note", "external_url"}
 
@@ -112,38 +112,27 @@ class EventsService:
         return await self.cache.cached("dict", {}, DICT_TTL, self.repo.dictionaries)  # type: ignore[no-any-return]
 
     async def board(self, f: EventFilters, principal: Principal | None, cursor: str | None, limit: int) -> Page[EventCard]:
+        """Без кэша Valkey: выборка по индексам занимает миллисекунды, а общий кэш рассинхронизировался
+        с публикацией/модерацией событий. Личные поля (избранное, мой статус) накладываются поверх."""
         cur = decode_cursor(cursor, 2)
-
-        async def load() -> dict[str, Any]:
-            now = utcnow()
-            rows = await self.repo.list_page(f, now, principal.id if principal else None, tuple(cur) if cur else None, limit)  # type: ignore[arg-type]
-            has_more, rows = len(rows) > limit, rows[:limit]
-            cards = await self._cards(rows, now)
-            nxt = encode_cursor([rows[-1]["start_at"].isoformat(), str(rows[-1]["id"])]) if has_more and rows else None
-            return {"items": [c.model_dump(mode="json") for c in cards], "next_cursor": nxt, "has_more": has_more}
-
-        if f.favorites_only:                       # персональная выборка — мимо общего кэша
-            data = await load()
-        else:
-            params = {**asdict(f), "cursor": cursor, "limit": limit}
-            data = await self.cache.cached("board", params, BOARD_TTL, load)
-        cards = await self._overlay([EventCard.model_validate(i) for i in data["items"]], principal)
-        return Page[EventCard](items=cards, next_cursor=data["next_cursor"], has_more=data["has_more"])
+        now = utcnow()
+        rows = await self.repo.list_page(f, now, principal.id if principal else None, tuple(cur) if cur else None, limit)  # type: ignore[arg-type]
+        has_more, rows = len(rows) > limit, rows[:limit]
+        cards = await self._overlay(await self._cards(rows, now), principal)
+        nxt = encode_cursor([rows[-1]["start_at"].isoformat(), str(rows[-1]["id"])]) if has_more and rows else None
+        return Page[EventCard](items=cards, next_cursor=nxt, has_more=has_more)
 
     async def map(self, f: EventFilters, principal: Principal | None) -> MapOut:
-        async def load() -> dict[str, Any]:
-            now = utcnow()
-            rows = await self.repo.map_points(f, now, principal.id if principal else None, MAP_LIMIT)
-            truncated, rows = len(rows) > MAP_LIMIT, rows[:MAP_LIMIT]
-            previews = await self.repo.preview_geometries([r["id"] for r in rows[:MAP_PREVIEW_LIMIT]])
-            features = [{"type": "Feature", "id": str(r["id"]), "geometry": {"type": "Point", "coordinates": [r["lon"], r["lat"]]},
-                         "properties": {"slug": r["slug"], "title": r["title"], "discipline": r["discipline_id"], "format": r["format_id"],
-                                        "color_token": r["color_token"], "start_at": r["start_at"].isoformat(), "phase": self.phase_of(r, now),
-                                        "status": r["status"]}} for r in rows]
-            return {"features": features, "preview_routes": {str(k): v for k, v in previews.items()}, "truncated": truncated}
-
-        data = await (load() if f.favorites_only else self.cache.cached("map", asdict(f), BOARD_TTL, load))
-        return MapOut(**data)
+        """Без кэша Valkey — по той же причине, что и лента: маркеры должны отражать текущий статус."""
+        now = utcnow()
+        rows = await self.repo.map_points(f, now, principal.id if principal else None, MAP_LIMIT)
+        truncated, rows = len(rows) > MAP_LIMIT, rows[:MAP_LIMIT]
+        previews = await self.repo.preview_geometries([r["id"] for r in rows[:MAP_PREVIEW_LIMIT]])
+        features = [{"type": "Feature", "id": str(r["id"]), "geometry": {"type": "Point", "coordinates": [r["lon"], r["lat"]]},
+                     "properties": {"slug": r["slug"], "title": r["title"], "discipline": r["discipline_id"], "format": r["format_id"],
+                                    "color_token": r["color_token"], "start_at": r["start_at"].isoformat(), "phase": self.phase_of(r, now),
+                                    "status": r["status"]}} for r in rows]
+        return MapOut(features=features, preview_routes={str(k): v for k, v in previews.items()}, truncated=truncated)
 
     async def _load_row(self, row: dict[str, Any] | None, principal: Principal | None) -> dict[str, Any]:
         if row is None:

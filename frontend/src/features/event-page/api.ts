@@ -18,7 +18,7 @@ export function useEventQuery(slug: Accessor<string>) {
 }
 
 export const useWeatherQuery = (id: Accessor<string | undefined>) => createQuery(() => ({
-  queryKey: qk.events.weather(id() ?? ""), enabled: !!id(), staleTime: 5 * 60_000,
+  queryKey: qk.events.weather(id() ?? ""), enabled: !!id(),
   queryFn: ({ signal }) => api.get<WeatherOut>(`/events/${id()}/weather`, { signal }),
 }));
 
@@ -37,27 +37,27 @@ export function useParticipantsQuery(id: Accessor<string | undefined>, enabled: 
 }
 
 export const useResultsQuery = (id: Accessor<string | undefined>, enabled: Accessor<boolean>, distanceId: Accessor<string | null>, q: Accessor<string>) => createQuery(() => ({
-  queryKey: [...qk.events.results(id() ?? ""), distanceId(), q()], enabled: !!id() && enabled(), staleTime: 5 * 60_000,
+  queryKey: [...qk.events.results(id() ?? ""), distanceId(), q()], enabled: !!id() && enabled(),
   queryFn: ({ signal }) => api.get<ResultsOut>(`/events/${id()}/results`, { query: { distance_id: distanceId() ?? undefined, q: q() || undefined }, signal }),
 }));
 
 export const useProtocolQuery = (id: Accessor<string | undefined>, enabled: Accessor<boolean>) => createQuery(() => ({
-  queryKey: [...qk.events.results(id() ?? ""), "protocol"], enabled: !!id() && enabled(), staleTime: 5 * 60_000,
+  queryKey: [...qk.events.results(id() ?? ""), "protocol"], enabled: !!id() && enabled(),
   queryFn: ({ signal }) => api.get<ProtocolFile[]>(`/events/${id()}/protocol`, { signal }),
 }));
 
 // Маршруты неизменяемы (ревизии) → кэшируем «навсегда». При переключении дистанции старые данные
 // остаются на экране (keepPreviousData), пока грузятся новые: карта и профиль не мигают пустотой.
 export const useRouteQuery = (id: Accessor<string | null | undefined>) => createQuery(() => ({
-  queryKey: qk.routes.detail(id() ?? ""), enabled: !!id(), staleTime: Infinity, placeholderData: keepPreviousData,
+  queryKey: qk.routes.detail(id() ?? ""), enabled: !!id(), placeholderData: keepPreviousData,
   queryFn: ({ signal }) => api.get<RouteOut>(`/routes/${id()}`, { signal }),
 }));
 export const useRouteGeoQuery = (id: Accessor<string | null | undefined>) => createQuery(() => ({
-  queryKey: qk.routes.geojson(id() ?? "", "full"), enabled: !!id(), staleTime: Infinity, placeholderData: keepPreviousData,
+  queryKey: qk.routes.geojson(id() ?? "", "full"), enabled: !!id(), placeholderData: keepPreviousData,
   queryFn: ({ signal }) => api.get<GeoJsonRoute>(`/routes/${id()}/geojson`, { query: { detail: "full" }, signal }),
 }));
 export const useElevationQuery = (id: Accessor<string | null | undefined>) => createQuery(() => ({
-  queryKey: qk.routes.elevation(id() ?? ""), enabled: !!id(), staleTime: Infinity, placeholderData: keepPreviousData,
+  queryKey: qk.routes.elevation(id() ?? ""), enabled: !!id(), placeholderData: keepPreviousData,
   queryFn: ({ signal }) => api.get<ElevationOut>(`/routes/${id()}/elevation`, { signal }),
 }));
 
@@ -77,6 +77,7 @@ export function useRegister(slug: Accessor<string>) {
       const my: MyRegistration = { id: reg.id, status: reg.status, distance_id: reg.distance_id, bib_number: reg.bib_number };
       patchEventInCaches(qc, i.eventId, { my_registration_status: reg.status });
       qc.setQueryData<EventDetail>(qk.events.detail(slug()), (old) => (old ? { ...old, my_registration: my, my_registration_status: reg.status } : old));
+      void qc.invalidateQueries({ queryKey: qk.events.all });   // свободные места изменились — обновим ленту и карту
       toast.success(REG_TOAST[reg.status]);
     },
     // состояние слотов могло измениться — подтягиваем актуальное и в успехе, и в ошибке (capacity_exceeded, already_registered…)

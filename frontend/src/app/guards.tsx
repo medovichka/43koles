@@ -1,6 +1,6 @@
 import type { Component, JSX } from "solid-js";
-import { Match, Switch } from "solid-js";
-import { Navigate, useLocation } from "@solidjs/router";
+import { Match, Switch, onMount, untrack } from "solid-js";
+import { useLocation, useNavigate } from "@solidjs/router";
 import type { Role } from "../shared/api/types";
 import { hasRole, status, user } from "../shared/api/session";
 import { Skeleton, EmptyState } from "../shared/ui/display";
@@ -14,6 +14,17 @@ export const PageFallback: Component = () => (
   </div>
 );
 
+/**
+ * Одноразовый переход вместо реактивного <Navigate>: href вычисляется один раз при монтировании.
+ * Иначе при смене location во время Suspense-перехода (или когда 401 переключает status в "guest")
+ * компонент пересчитывает адрес и запускает новый редирект — и роутер падает с «Too many redirects».
+ */
+function Redirect(props: { href: () => string }) {
+  const navigate = useNavigate();
+  onMount(() => navigate(untrack(props.href), { replace: true }));
+  return <PageFallback />;
+}
+
 /** Доступ по роли: гость → на страницу входа с возвратом, недостаточная роль → 403. */
 function RoleGate(props: { allowed: () => boolean; children: JSX.Element }) {
   const loc = useLocation();
@@ -25,7 +36,7 @@ function RoleGate(props: { allowed: () => boolean; children: JSX.Element }) {
   return (
     <Switch>
       <Match when={status() === "loading"}><PageFallback /></Match>
-      <Match when={status() === "guest"}><Navigate href={loginHref()} /></Match>
+      <Match when={status() === "guest"}><Redirect href={loginHref} /></Match>
       <Match when={!props.allowed()}>
         <div class="mx-auto max-w-xl px-4 py-16">
           <EmptyState icon="lock" title="Недостаточно прав" description="Этот раздел доступен только пользователям с другой ролью."
@@ -52,7 +63,7 @@ export const GuestOnly: Component<{ children: JSX.Element }> = (props) => {
   return (
     <Switch>
       <Match when={status() === "loading"}><PageFallback /></Match>
-      <Match when={status() === "authed"}><Navigate href={next()} /></Match>
+      <Match when={status() === "authed"}><Redirect href={next} /></Match>
       <Match when>{props.children}</Match>
     </Switch>
   );

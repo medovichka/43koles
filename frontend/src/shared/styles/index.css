@@ -38,14 +38,16 @@
   .scroll-thin { scrollbar-width: thin; scrollbar-color: rgb(var(--border-strong)) transparent; }
 }
 
-/* Карта: подложка адаптируется к теме (инверсия светлой подложки в тёмной теме) */
-.leaflet-container { background: rgb(var(--surface)); font-family: inherit; }
-.leaflet-tile-pane { filter: var(--map-filter); }
-.leaflet-control-attribution { background: rgb(var(--surface) / 0.85) !important; color: rgb(var(--muted)) !important; }
-.leaflet-control-attribution a { color: rgb(var(--accent)) !important; }
-.leaflet-bar a { background: rgb(var(--surface)); color: rgb(var(--fg)); border-color: rgb(var(--border)); }
-.leaflet-bar a:hover { background: rgb(var(--surface-2)); }
-.leaflet-touch .leaflet-bar a { width: 44px; height: 44px; line-height: 44px; }
+/* Карта: MapLibre GL рисует векторные тайлы через WebGL.
+ * Тема переключается сменой СТИЛЯ (kirov-light.json / kirov-dark.json, см. MapController.refreshTheme),
+ * поэтому filter/--map-filter больше не применяется: инверсия испортила бы цвета векторного слоя. */
+.maplibregl-map { background: rgb(var(--surface)); font-family: inherit; }
+/* Подсказка при наведении на событие (MapController: hoverPopup с классом kmap-tip) */
+.maplibregl-popup.kmap-tip .maplibregl-popup-content {
+  padding: 6px 10px; border-radius: 8px; border: 1px solid rgb(var(--border-strong));
+  background: rgb(var(--surface)); color: rgb(var(--fg)); font-size: 12px; box-shadow: 0 2px 8px rgb(0 0 0 / 0.35);
+}
+.maplibregl-popup.kmap-tip .maplibregl-popup-tip { border-top-color: rgb(var(--surface)); }
 
 /* uPlot */
 .u-wrap { touch-action: pan-y; }
@@ -53,13 +55,12 @@
 .u-legend { display: none; }
 
 /* Маркеры и кластеры карты (цвета — токены дисциплин, адаптируются к теме) */
-.kmap-pin { position: relative; display: block; width: 34px; height: 34px; border-radius: 50% 50% 50% 0; transform: rotate(-45deg); background: rgb(var(--c, var(--accent))); border: 3px solid rgb(var(--bg)); box-shadow: 0 2px 6px rgb(0 0 0 / 0.5); transition: transform 0.12s ease; }
-.kmap-pin > svg { position: absolute; inset: 0; margin: auto; transform: rotate(45deg); color: rgb(var(--bg)); }
-.kmap-pin--hl { transform: rotate(-45deg) scale(1.3); border-color: rgb(var(--fg)); }
 .kmap-cluster { display: flex; align-items: center; justify-content: center; width: 40px; height: 40px; border-radius: 9999px; background: rgb(var(--accent)); color: rgb(var(--accent-fg)); font-weight: 700; border: 3px solid rgb(var(--bg)); box-shadow: 0 2px 8px rgb(0 0 0 / 0.5); }
 .kmap-wp { display: flex; align-items: center; justify-content: center; width: 28px; height: 28px; border-radius: 9999px; background: rgb(var(--accent)); color: rgb(var(--accent-fg)); font-size: 12px; font-weight: 700; border: 2px solid rgb(var(--bg)); box-shadow: 0 1px 4px rgb(0 0 0 / 0.5); }
 .kmap-cp { display: flex; align-items: center; justify-content: center; width: 26px; height: 26px; border-radius: 6px; background: rgb(var(--surface)); color: rgb(var(--fg)); border: 2px solid rgb(var(--accent)); box-shadow: 0 1px 4px rgb(0 0 0 / 0.5); }
-.leaflet-marker-icon:focus-visible .kmap-pin, .leaflet-marker-icon:focus-visible .kmap-cluster { outline: 3px solid rgb(var(--fg)); outline-offset: 2px; }
+/* DOM-маркеры MapLibre (POI, опорные точки редактора): видимый фокус при навигации с клавиатуры */
+.maplibregl-marker:focus-visible .kmap-cp,
+.maplibregl-marker:focus-visible .kmap-wp { outline: 3px solid rgb(var(--fg)); outline-offset: 2px; }
 
 /* Богатый текст описания события (HTML санитизирован на сервере) */
 .rich-text { line-height: 1.65; overflow-wrap: anywhere; }

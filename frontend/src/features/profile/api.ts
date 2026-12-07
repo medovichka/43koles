@@ -6,7 +6,7 @@ import type { EventCard, InAppNotification, MyRegistrationItem, Page, Registrati
 import { toast } from "../../shared/ui/toast";
 
 export const useStatsQuery = (year: Accessor<number | null>) => createQuery(() => ({
-  queryKey: qk.me.stats(year()), staleTime: 10 * 60_000, placeholderData: keepPreviousData,   // смена года не обнуляет графики
+  queryKey: qk.me.stats(year()), placeholderData: keepPreviousData,   // смена года не обнуляет графики
   queryFn: ({ signal }) => api.get<StatsOut>("/users/me/stats", { query: { year: year() ?? undefined }, signal }),
 }));
 
@@ -30,12 +30,12 @@ export function useMyFavorites() {
 }
 
 export const useMyResults = () => createQuery(() => ({
-  queryKey: qk.me.results, staleTime: 5 * 60_000,
+  queryKey: qk.me.results,
   queryFn: ({ signal }) => api.get<Page<ResultRow & { event: { slug: string; title: string; start_at: string; timezone: string }; distance_title: string }>>("/users/me/results", { query: { limit: 50 }, signal }),
 }));
 
 export const useInbox = () => createQuery(() => ({
-  queryKey: qk.me.notifications, staleTime: 2 * 60_000,
+  queryKey: qk.me.notifications,
   queryFn: ({ signal }) => api.get<Page<InAppNotification>>("/users/me/notifications", { query: { limit: 30 }, signal }),
 }));
 
