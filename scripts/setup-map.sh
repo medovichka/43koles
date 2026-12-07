@@ -275,19 +275,34 @@ EOF
 rm -f "$MBTILES.tmp"
 # Вход — очищенный PBF, конфиг/процессор — из data/tiles, выход — data/tiles (контейнер tiles
 # монтирует ./data/tiles:/data и ищет /data/kirov.mbtiles).
+# --store: сброс промежуточных структур на диск — сборка области не падает по OOM
+# (в контейнере с 2 ГБ памяти без --store tilemaker убивается и оставляет недособранный файл).
+mkdir -p data/tiles/store
 docker run --rm \
-  -v "$PWD/data/tiles:/srv:ro" \
-  -v "$PWD/data/tiles:/out" \
+  -v "$PWD/data/tiles:/srv" \
   ghcr.io/systemed/tilemaker:master \
   --input "/srv/$(basename "$TMP_CLEAN")" \
-  --output /out/kirov.mbtiles.tmp \
+  --output /srv/kirov.mbtiles.tmp \
   --config /srv/config-kirov.json \
   --process /srv/process-kirov.lua \
+  --store /srv/store \
   --skip-integrity \
   --threads 2
+rm -rf data/tiles/store
 
+if [[ -d "$MBTILES.tmp" || ! -s "$MBTILES.tmp" ]]; then
+  echo "tilemaker не создал $MBTILES.tmp — смотрите ошибки выше" >&2
+  exit 1
+fi
+# tileserver-gl v4.10 на не-SQLite файле пишет "Not valid PMTiles file" и падает.
+if command -v file >/dev/null 2>&1 && ! file -b "$MBTILES.tmp" | grep -q "SQLite"; then
+  echo "ОШИБКА: $MBTILES.tmp — не SQLite/MBTiles ($(file -b "$MBTILES.tmp"))" >&2
+  echo "        Скорее всего tilemaker убит по OOM. Перезапустите ./scripts/setup-map.sh --force" >&2
+  exit 1
+fi
 mv "$MBTILES.tmp" "$MBTILES"
 chmod 644 "$MBTILES"
+echo "    готово: $(ls -lh "$MBTILES" | awk '{print $5}')  $MBTILES"
 rm -f "$TMP_CROP" "$TMP_CLEAN"
 
 echo "==> [5/5] Перезапуск tiles (если стек поднят) и проверка"

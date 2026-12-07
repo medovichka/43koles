@@ -47,16 +47,25 @@ else
   echo "    data/tiles/kirov.mbtiles уже есть — пропускаю (--rebuild-map для пересборки)"
 fi
 
-# ── 2. Valhalla: граф маршрутизации ─────────────────────────────────────────
-step "[2/7] Valhalla (граф маршрутизации)"
+# ── 2. Valhalla: только данные, БЕЗ второго контейнера ──────────────────────
+# ВАЖНО: Valhalla живёт в docker compose (сервис valhalla, api ходит на http://valhalla:8002).
+# scripts/valhalla-up.sh поднимает ОТДЕЛЬНЫЙ podman-контейнер kolesa-valhalla на 127.0.0.1:8002 —
+# это только для локального uvicorn без Docker. Из up.sh его вызывать нельзя: два контейнера
+# начинают одновременно писать в один data/valhalla (valhalla_tiles, file_hashes) и падают.
+step "[2/7] Valhalla (данные графа)"
 if [[ $REBUILD_VALHALLA -eq 1 ]]; then
+  echo "    очищаю граф — соберётся заново в compose-контейнере"
   rm -rf data/valhalla/valhalla_tiles data/valhalla/valhalla_tiles.tar \
-         data/valhalla/admin_data data/valhalla/timezone_data data/valhalla/file_hashes.txt
+         data/valhalla/valhalla.json data/valhalla/file_hashes.txt data/valhalla/elevation_data
 fi
-if [[ -s data/valhalla/valhalla_tiles.tar ]]; then
-  echo "    Граф уже собран — пропускаю (--rebuild-valhalla для пересборки)"
+# Убираем возможный дубль от старого запуска valhalla-up.sh — иначе он держит порт и каталог
+if command -v podman >/dev/null 2>&1; then
+  podman rm -f kolesa-valhalla >/dev/null 2>&1 && echo "    удалён дубль podman-контейнера kolesa-valhalla" || true
+fi
+if [[ -s data/valhalla/kirov.osm.pbf ]]; then
+  echo "    data/valhalla/kirov.osm.pbf есть — граф соберёт/переиспользует compose-сервис valhalla"
 else
-  ./scripts/valhalla-up.sh
+  warn "Нет data/valhalla/kirov.osm.pbf — сначала ./scripts/setup-map.sh"
 fi
 
 # ── 3. База и кэш ───────────────────────────────────────────────────────────
@@ -90,6 +99,11 @@ if [[ -n "$HEALTH" ]]; then
   echo "    healthz: $HEALTH"
 else
   warn "healthz не ответил на 127.0.0.1:${API_PORT:-8000} — смотрите: docker compose logs --tail=50 api"
+fi
+if docker compose exec -T api python -c "import urllib.request;print(urllib.request.urlopen('http://valhalla:8002/status',timeout=3).read().decode())" 2>/dev/null | grep -q version; then
+  echo "    valhalla: /status отвечает (api → valhalla:8002)"
+else
+  warn "valhalla: /status не отвечает — docker compose logs -f valhalla (сборка графа 1–3 мин)"
 fi
 if curl -sf -o /dev/null http://localhost:8080/styles/kirov-dark.json 2>/dev/null; then
   echo "    тайлы: стиль kirov-dark.json отдаётся"

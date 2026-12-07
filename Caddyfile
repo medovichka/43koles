@@ -1,62 +1,63 @@
+# Caddy внутри контейнера proxy.
+#
+# HTTPS терминирует ХОСТОВЫЙ Caddy (43kolesa.vanek2006.ru → 127.0.0.1:8091), поэтому здесь
+# auto_https off и только :80. Иначе внутренний Caddy сам редиректит HTTP→HTTPS на себя же,
+# а хостовый — снова на него: бесконечный цикл (ERR_TOO_MANY_REDIRECTS).
 {
-	email admin@43kolesa.ru
+auto_https off
 }
 
-{$SITE_ADDRESS:localhost} {
-	# Домен задаётся переменной SITE_ADDRESS (docker-compose.yml: SITE_ADDRESS=43kolesa.vanek2006.ru).
-	# Для локальной проверки без домена по умолчанию будет localhost.
-	encode zstd gzip
+:80 {
+encode zstd gzip
 
+header {
+X-Content-Type-Options "nosniff"
+X-Frame-Options "DENY"
+Referrer-Policy "strict-origin-when-cross-origin"
+Permissions-Policy "geolocation=(self), camera=(), microphone=()"
+}
 
-	header {
-		Strict-Transport-Security "max-age=31536000; includeSubDomains"
-		X-Content-Type-Options "nosniff"
-		X-Frame-Options "DENY"
-		Referrer-Policy "strict-origin-when-cross-origin"
-		Permissions-Policy "geolocation=(self), camera=(), microphone=()"
-	}
+@internal path /healthz /readyz /metrics
+respond @internal 404
 
-	@internal path /healthz /readyz /metrics
-	respond @internal 404
+# SSE уведомлений: без буферизации, иначе события приходят пачками и с задержкой.
+handle /api/v1/users/me/notifications/stream {
+reverse_proxy api:8000 {
+flush_interval -1
+}
+}
 
-	# SSE уведомлений: без буферизации, иначе события приходят пачками и с задержкой.
-	handle /api/v1/users/me/notifications/stream {
-		reverse_proxy api:8000 {
-			flush_interval -1
-		}
-	}
+handle /api/* {
+reverse_proxy api:8000
+}
 
-	handle /api/* {
-		reverse_proxy api:8000
-	}
+handle /share/* {
+reverse_proxy api:8000
+}
 
-	handle /share/* {
-		reverse_proxy api:8000
-	}
+@sitemap path /sitemap.xml
+handle @sitemap {
+reverse_proxy api:8000
+}
 
-	@sitemap path /sitemap.xml
-	handle @sitemap {
-		reverse_proxy api:8000
-	}
+handle_path /files/* {
+root * /var/lib/kolesa/files
+header Content-Security-Policy "default-src 'none'"
+file_server
+}
 
-	handle_path /files/* {
-		root * /var/lib/kolesa/files
-		header Content-Security-Policy "default-src 'none'"
-		file_server
-	}
+# Self-hosted тайлы (tileserver-gl): handle_path снимает /tiles перед проксированием.
+handle_path /tiles/* {
+reverse_proxy tiles:8080
+header Cache-Control "public, max-age=86400"
+}
 
-	# Self-hosted тайлы (tileserver-gl, контейнер «tiles»): стили собраны из PBF без военных объектов.
-	handle_path /tiles/* {
-		reverse_proxy tiles:8080
-		header Cache-Control "public, max-age=86400"
-	}
-
-	# SPA: любой маршрут отдаёт index.html, роутер SolidJS разбирается сам.
-	handle {
-		root * /srv/frontend
-		try_files {path} /index.html
-		file_server {
-			precompressed br gzip
-		}
-	}
+# SPA: любой маршрут отдаёт index.html, роутер SolidJS разбирается сам.
+handle {
+root * /srv/frontend
+try_files {path} /index.html
+file_server {
+precompressed br gzip
+}
+}
 }

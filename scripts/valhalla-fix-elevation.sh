@@ -19,7 +19,7 @@ DRY=0
 
 if [[ ! -d "$ELEV" ]]; then
   echo "Каталога $ELEV нет — высоты ещё не скачивались (нечего чинить)."
-  [[ "$DRY" == 1 ]] || echo "Включите build_elevation: \"True\" у сервиса valhalla (docker-compose.yml / valhalla-up.sh)."
+  [[ "$DRY" == 1 ]] || echo "Высоты считает бэкенд через Open-Meteo; включать build_elevation у Valhalla не нужно."
   exit 0
 fi
 
@@ -39,5 +39,16 @@ echo "Проверено: битых файлов — $bad"
 
 # Вспомогательные кэши высот (last_run/elevation_*.json) тоже пересоздадутся
 rm -f "$DATA/file_hashes.txt" 2>/dev/null || true
-echo "→ перезапускаю Valhalla (она заново скачает высоты)"
-"$ROOT/scripts/valhalla-up.sh"
+
+# Перезапускаем ТОТ планировщик, в котором реально работает Valhalla — иначе поднимется второй
+# экземпляр (podman) на том же каталоге и они будут драться за файлы.
+if docker compose ps --services --filter "status=running" 2>/dev/null | grep -qx valhalla; then
+  echo "→ compose: перезапускаю сервис valhalla"
+  docker compose restart valhalla
+elif command -v podman >/dev/null 2>&1 && podman container exists kolesa-valhalla 2>/dev/null; then
+  echo "→ podman: перезапускаю kolesa-valhalla"
+  podman restart kolesa-valhalla
+else
+  echo "→ Valhalla не запущена в compose; поднимаю локальный контейнер"
+  "$ROOT/scripts/valhalla-up.sh"
+fi

@@ -77,7 +77,10 @@ services:
     volumes:
       - ./data/tiles:/data:ro
     command: ["--config", "/data/config.json", "--port", "8080"]
-    # Порты наружу не публикуются: Caddy проксирует /tiles/* на tiles:8080.
+    # Только для локальной проверки (curl 127.0.0.1:8080/…): наружу порт не нужен,
+    # Caddy проксирует /tiles/* на tiles:8080 по сети compose.
+    ports:
+      - "127.0.0.1:8080:8080"
 
   migrate:
     build: ./backend
@@ -140,23 +143,17 @@ services:
       migrate:
         condition: service_completed_successfully
 
-  # Caddy проекта: терминирует TLS для 43kolesa.vanek2006.ru и отдаёт SPA + /api.
-  # ВНИМАНИЕ: занимает порты 80/443 — выключите внешний Caddy из /srv/prox,
-  # иначе контейнер упадёт с "address already in use".
-  #
-  # Домен и пароль заданы в Caddyfile (SITE_ADDRESS по умолчанию — localhost;
-  # раскомментируйте переменную ниже, чтобы включить домен).
-  # SPA берётся из ./frontend/dist — dist НЕ собирается этим compose-файлом и не лежит в git.
-  # После git pull обязательно пересобрать SPA: ./scripts/deploy.sh  (или cd frontend && npm ci && npm run build)
-  # Иначе backend обновится, а сайт продолжит отдавать старую сборку.
+  # Caddy проекта: отдаёт SPA + /api и проксирует /tiles на tiles:8080.
+  # HTTPS терминирует ХОСТОВЫЙ Caddy (он проксирует домен на 127.0.0.1:8091), поэтому здесь
+  # auto_https off и только HTTP — иначе два Caddy редиректят друг на друга (ERR_TOO_MANY_REDIRECTS).
+  # SPA берётся из ./frontend/dist — dist НЕ собирается этим compose-файлом и не лежит в git,
+  # после git pull запустите ./scripts/deploy.sh.
   proxy:
     image: caddy:latest
     restart: unless-stopped
     ports:
-      - "80:80"
-      - "443:443"
+      - "127.0.0.1:8091:80"   # внешний Caddy: https://43kolesa.… → 127.0.0.1:8091
     environment:
-      # Домен сайта. Уберите комментарий, чтобы Caddy выпустил сертификат Let's Encrypt.
       SITE_ADDRESS: "43kolesa.vanek2006.ru"
     volumes:
       - ./Caddyfile:/etc/caddy/Caddyfile:ro
