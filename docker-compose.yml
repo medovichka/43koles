@@ -151,24 +151,54 @@ services:
   proxy:
     image: caddy:latest
     restart: unless-stopped
-    # Единственный Caddy: терминирует TLS для 43kolesa.vanek2006.ru и отдаёт SPA + /api + /tiles.
-    # Внешнего Caddy на хосте нет (домен резолвится на 85.93.50.180, а 80/443 никем не слушаются),
-    # поэтому слушаем их сами и сами выпускаем Let's Encrypt.
-    ports:
-      - "80:80"
-      - "443:443"
-      - "443:443/udp"   # HTTP/3
+    # Единственный Caddy: отдаёт SPA + /api + /tiles.
+    # TLS для 43kolesa.vanek2006.ru терминирует ОБЩИЙ Traefik (~/repos/multi_traefik):
+    # он же выпускает Let's Encrypt. Сюда трафик приходит по HTTP на :80 (сеть traefik_net),
+    # а серверы :80/:443 публикует общий Traefik.
+    #
+    # multi_traefik: порты 80/443/udp закомментированы — их занимает общий Traefik
+    # (Bind for 0.0.0.0:80 failed: port is already allocated). Раскомментируйте, только
+    # если хотите поднять Caddy как самостоятельную точку входа (сначала остановите общий Traefik).
+    # ports:
+    #   - "80:80"
+    #   - "443:443"
+    #   - "443:443/udp"   # HTTP/3
     environment:
-      SITE_ADDRESS: "43kolesa.vanek2006.ru"
+      # ":80" => Caddy слушает HTTP на :80 без TLS (auto_https off в Caddyfile).
+      SITE_ADDRESS: ":80"
     volumes:
+      # multi_traefik: TLS-вариант сохранён рядом как Caddyfile.standalone.
       - ./Caddyfile:/etc/caddy/Caddyfile:ro
       - ./frontend/dist:/srv/frontend:ro
       - files_data:/var/lib/kolesa/files:ro
       - caddy_data:/data
       - caddy_config:/config
+    networks:
+      - traefik_net
+    labels:
+      - "traefik.enable=true"
+      # Сеть, в которой общий Traefik найдёт контейнер.
+      - "traefik.docker.network=traefik_net"
+      # --- 43kolesa.vanek2006.ru ---
+      # HTTP-роутер нужен только для выпуска сертификата по HTTP-01;
+      # редирект HTTP → HTTPS делает entrypoint `web` общего Traefik.
+      - "traefik.http.routers.kolesa-http.rule=Host(`43kolesa.vanek2006.ru`)"
+      - "traefik.http.routers.kolesa-http.entrypoints=web"
+      # HTTPS-роутер: SSE, /api, /tiles, /fonts и SPA раздаёт Caddy ниже.
+      - "traefik.http.routers.kolesa.rule=Host(`43kolesa.vanek2006.ru`)"
+      - "traefik.http.routers.kolesa.entrypoints=websecure"
+      - "traefik.http.routers.kolesa.tls=true"
+      - "traefik.http.routers.kolesa.tls.certresolver=le"
+      - "traefik.http.services.kolesa.loadbalancer.server.port=80"
     depends_on:
       api:
         condition: service_healthy
+
+networks:
+  # multi_traefik: общая сеть всех сервисов. Создаётся стеком ~/repos/multi_traefik.
+  traefik_net:
+    external: true
+    name: traefik_net
 
 volumes:
   pgdata:

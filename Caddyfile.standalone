@@ -1,0 +1,68 @@
+# Caddy: терминирует TLS для 43kolesa.vanek2006.ru, отдаёт SPA, проксирует /api и /tiles.
+# Внешнего Caddy на хосте нет — порты 80/443 открыты нами (docker-compose.yml, сервис proxy).
+{
+email admin@43kolesa.ru
+}
+
+43kolesa.vanek2006.ru {
+encode zstd gzip
+
+header {
+Strict-Transport-Security "max-age=31536000; includeSubDomains"
+X-Content-Type-Options "nosniff"
+X-Frame-Options "DENY"
+Referrer-Policy "strict-origin-when-cross-origin"
+Permissions-Policy "geolocation=(self), camera=(), microphone=()"
+}
+
+@internal path /healthz /readyz /metrics
+respond @internal 404
+
+# SSE уведомлений: без буферизации
+handle /api/v1/users/me/notifications/stream {
+reverse_proxy api:8000 {
+flush_interval -1
+}
+}
+
+handle /api/* {
+reverse_proxy api:8000
+}
+
+handle /share/* {
+reverse_proxy api:8000
+}
+
+@sitemap path /sitemap.xml
+handle @sitemap {
+reverse_proxy api:8000
+}
+
+handle_path /files/* {
+root * /var/lib/kolesa/files
+header Content-Security-Policy "default-src 'none'"
+file_server
+}
+
+	# Шрифты (glyphs): tileserver-gl переписывает их в абсолютный /fonts/... (без /tiles),
+	# поэтому проксируем по этому пути — иначе вместо глифов уходит SPA и подписи не рисуются.
+	handle /fonts/* {
+		reverse_proxy tiles:8080
+		header Cache-Control "public, max-age=604800"
+	}
+
+	# Self-hosted тайлы: handle_path снимает /tiles перед проксированием.
+	handle_path /tiles/* {
+		reverse_proxy tiles:8080
+		header Cache-Control "public, max-age=86400"
+	}
+
+# SPA fallback
+handle {
+root * /srv/frontend
+try_files {path} /index.html
+file_server {
+precompressed br gzip
+}
+}
+}

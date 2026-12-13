@@ -1,48 +1,53 @@
-# Caddy: терминирует TLS для 43kolesa.vanek2006.ru, отдаёт SPA, проксирует /api и /tiles.
-# Внешнего Caddy на хосте нет — порты 80/443 открыты нами (docker-compose.yml, сервис proxy).
+# Caddy: backend за общим Traefik (~/repos/multi_traefik).
+# TLS и Let's Encrypt выпускает общий Traefik; сюда трафик приходит по HTTP на :80
+# (docker compose environment: SITE_ADDRESS=":80" => сервер слушает :80 без TLS).
+# Поэтому здесь auto_https off — иначе два TLS-слоя будут редиректить друг на друга.
+#
+# Прежний вариант, где Caddy сам терминировал горы 80/443 с TLS для
+# 43kolesa.vanek2006.ru, сохранён рядом: Caddyfile.standalone.
 {
-email admin@43kolesa.ru
+	auto_https off
+	admin off
 }
 
-43kolesa.vanek2006.ru {
-encode zstd gzip
+:80 {
+	encode zstd gzip
 
-header {
-Strict-Transport-Security "max-age=31536000; includeSubDomains"
-X-Content-Type-Options "nosniff"
-X-Frame-Options "DENY"
-Referrer-Policy "strict-origin-when-cross-origin"
-Permissions-Policy "geolocation=(self), camera=(), microphone=()"
-}
+	header {
+		X-Content-Type-Options "nosniff"
+		X-Frame-Options "DENY"
+		Referrer-Policy "strict-origin-when-cross-origin"
+		Permissions-Policy "geolocation=(self), camera=(), microphone=()"
+	}
 
-@internal path /healthz /readyz /metrics
-respond @internal 404
+	@internal path /healthz /readyz /metrics
+	respond @internal 404
 
-# SSE уведомлений: без буферизации
-handle /api/v1/users/me/notifications/stream {
-reverse_proxy api:8000 {
-flush_interval -1
-}
-}
+	# SSE уведомлений: без буферизации
+	handle /api/v1/users/me/notifications/stream {
+		reverse_proxy api:8000 {
+			flush_interval -1
+		}
+	}
 
-handle /api/* {
-reverse_proxy api:8000
-}
+	handle /api/* {
+		reverse_proxy api:8000
+	}
 
-handle /share/* {
-reverse_proxy api:8000
-}
+	handle /share/* {
+		reverse_proxy api:8000
+	}
 
-@sitemap path /sitemap.xml
-handle @sitemap {
-reverse_proxy api:8000
-}
+	@sitemap path /sitemap.xml
+	handle @sitemap {
+		reverse_proxy api:8000
+	}
 
-handle_path /files/* {
-root * /var/lib/kolesa/files
-header Content-Security-Policy "default-src 'none'"
-file_server
-}
+	handle_path /files/* {
+		root * /var/lib/kolesa/files
+		header Content-Security-Policy "default-src 'none'"
+		file_server
+	}
 
 	# Шрифты (glyphs): tileserver-gl переписывает их в абсолютный /fonts/... (без /tiles),
 	# поэтому проксируем по этому пути — иначе вместо глифов уходит SPA и подписи не рисуются.
@@ -57,12 +62,12 @@ file_server
 		header Cache-Control "public, max-age=86400"
 	}
 
-# SPA fallback
-handle {
-root * /srv/frontend
-try_files {path} /index.html
-file_server {
-precompressed br gzip
-}
-}
+	# SPA fallback
+	handle {
+		root * /srv/frontend
+		try_files {path} /index.html
+		file_server {
+			precompressed br gzip
+		}
+	}
 }
