@@ -419,7 +419,7 @@ if curl -sf -o /dev/null -H "Accept: application/x-protobuf" "http://127.0.0.1:8
 else
   warn "tiles: тестовый тайл 12/$TILE_X/$TILE_Y не отдался"
 fi
-dom="$(grep -o 'traefik.http.routers.kolesa.rule=Host([^)]*)' docker-compose.yml | head -1 | sed 's/.*Host(//; s/)//')"
+dom="$(grep -o 'traefik.http.routers.kolesa.rule=Host([^)]*)' docker-compose.yml | head -1 | sed 's/.*Host(//; s/)//; s/`//g')"
 if [ -n "$dom" ] && curl -sf -o /dev/null -m 10 "https://$dom/" 2>/dev/null; then
   echo "    https://$dom/ отвечает"
 else
