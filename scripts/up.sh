@@ -184,15 +184,17 @@ else
   echo "    обрезка PBF до bbox $BBOX via osmium..."
   docker pull -q "$OSMIUM_IMAGE" >/dev/null 2>&1 || true
   SRC_REL="$(echo "$SRC_PBF" | sed 's#^data/##')"
+  CROP_REL="$(echo "$TMP_CROP" | sed 's#^data/##')"
+  CLEAN_REL="$(echo "$TMP_CLEAN" | sed 's#^data/##')"
   docker run --rm -v "$PWD/data:/data" "$OSMIUM_IMAGE" \
-    extract -b "$BBOX" "/data/$SRC_REL" -o "/data/$(basename "$TMP_CROP")" --overwrite
+    extract -b "$BBOX" "/data/$SRC_REL" -o "/data/$CROP_REL" --overwrite
   docker run --rm -v "$PWD/data:/data" "$OSMIUM_IMAGE" \
-    tags-filter "/data/$(basename "$TMP_CROP")" -R --invert-match \
+    tags-filter "/data/$CROP_REL" -R --invert-match \
     nwr/military nwr/landuse=military nwr/building=military nwr/building=bunker nwr/aeroway=military \
     nwr/military=base nwr/military=training_area nwr/military=airfield nwr/military=barracks \
     nwr/military=checkpoint nwr/military=danger_area nwr/military=range nwr/military=naval_base \
     nwr/man_made=bunker nwr/man_made=military nwr/military=trench \
-    -o "/data/$(basename "$TMP_CLEAN")" --overwrite
+    -o "/data/$CLEAN_REL" --overwrite
   # kirov.osm.pbf для Valhalla — тот же очищенный вырез
   cp "$TMP_CLEAN" data/valhalla/kirov.osm.pbf.tmp && mv data/valhalla/kirov.osm.pbf.tmp data/valhalla/kirov.osm.pbf
   chmod 644 data/valhalla/kirov.osm.pbf
