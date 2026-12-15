@@ -95,7 +95,7 @@ Traefik (TLS, labels в docker-compose.yml) → Caddy (Caddyfile: SPA, /api, /fi
 ```
 
 Артефакты, которых нет в git (не ищите их в истории): `frontend/dist/` (SPA собирается
-`scripts/deploy.sh`), `frontend/node_modules/`, `frontend/src/shared/api/schema.d.ts`,
+`scripts/up.sh`), `frontend/node_modules/`, `frontend/src/shared/api/schema.d.ts`,
 `backend/.venv/`, `data/*` (кроме `data/tiles/config.json` и стилей), `*.env`.
 
 ---
@@ -111,15 +111,15 @@ Traefik (TLS, labels в docker-compose.yml) → Caddy (Caddyfile: SPA, /api, /fi
 | Регистрация, лист ожидания | `features/registration/*`, `features/profile/RegistrationsTab.tsx` | `modules/registrations/*` | — |
 | Результаты/протоколы | `features/results/*`, `pages/OrganizerEventPage.tsx` | `modules/results/*` | — |
 | Погода события | `features/event-page/{WeatherPanel.tsx,api.ts}` | `modules/weather/*`, `integrations/open_meteo.py` | Open-Meteo (внешний) |
-| Карта событий | `features/map/*`, `HomePage.tsx`, `shared/lib/coords.ts` | `modules/events/router.py` (`/events/map`), `schemas.MapOut` | `data/tiles/`, `scripts/{setup-map,build-tiles,tiles-config}.sh`, compose `tiles` |
-| Редактор маршрута, GPX | `pages/RouteEditorPage.tsx`, `features/route-editor/*`, `features/elevation-chart/*` | `modules/routes/*`, `modules/routing/*`, `geo/*`, `integrations/valhalla.py` | `data/valhalla/`, `scripts/valhalla-*.sh`, `init-valhalla.sh` |
+| Карта событий | `features/map/*`, `HomePage.tsx`, `shared/lib/coords.ts` | `modules/events/router.py` (`/events/map`), `schemas.MapOut` | `data/tiles/`, `scripts/up.sh`, compose `tiles` |
+| Редактор маршрута, GPX | `pages/RouteEditorPage.tsx`, `features/route-editor/*`, `features/elevation-chart/*` | `modules/routes/*`, `modules/routing/*`, `geo/*`, `integrations/valhalla.py` | `data/valhalla/`, `scripts/up.sh`, compose `valhalla` |
 | Вход, сессии, VK ID | `shared/api/{client,session}.ts`, `pages/auth/*`, `features/auth/*` | `modules/auth/*`, `core/security.py`, `core/rate_limit.py` | `backend/.env` (JWT, SMTP, VK) |
 | Профиль, статистика | `pages/MePage.tsx`, `features/profile/*` | `modules/users/*` | — |
 | Уведомления (in-app, email, VK) | `features/profile/NotificationsTab.tsx`, `Shell.tsx` (SSE) | `modules/notifications/*`, `integrations/{email,vk}.py`, `workers/*` | Valkey pub/sub, SMTP, VK API |
 | Кабинет организатора | `pages/OrganizerPage.tsx`, `pages/OrganizerEventPage.tsx`, `features/organizer/*` | `modules/events/*`, `modules/registrations/*`, `modules/results/*` | — |
 | Модерация, админка | `pages/AdminPage.tsx` | `modules/admin/*`, `modules/events/domain.py` (автомат статусов) | — |
 | Дизайн, тема, a11y | `shared/styles/{tokens,index}.css`, `tailwind.config.ts`, `shared/ui/*` | — | — |
-| Деплой, прокси, TLS | — | — | `docker-compose*.yml`, `Caddyfile*`, `scripts/{up,deploy,bootstrap}.sh` |
+| Деплой, прокси, TLS | — | — | `docker-compose*.yml`, `Caddyfile*`, `scripts/up.sh` |
 
 ---
 
@@ -137,7 +137,7 @@ Traefik (TLS, labels в docker-compose.yml) → Caddy (Caddyfile: SPA, /api, /fi
 | Изменить логику регистрации/слоты/лист ожидания | `backend/app/modules/registrations/{domain,service,repository,router}.py`, `backend/tests/unit/test_registrations_domain.py`, `frontend/src/features/registration/{state.ts,RegistrationCard.tsx}` |
 | Разбор/импорт протокола результатов | `backend/app/modules/results/{csv_import,matching,ranking,service}.py`, `backend/tests/unit/test_results_logic.py`, `frontend/src/features/results/*` |
 | Погода: окно, порог, сводка | `backend/app/modules/weather/{logic,service,repository}.py`, `backend/app/integrations/open_meteo.py`, `backend/tests/unit/test_weather_logic.py`, `frontend/src/features/event-page/{WeatherPanel.tsx,api.ts}` |
-| Карта: зум, границы, слои, тайлы | `frontend/src/features/map/{MapController.ts,layers.ts,MapView.tsx,api.ts}`, `frontend/src/shared/lib/coords.ts`, `backend/app/modules/events/router.py` (`events_map`), `scripts/{setup-map.sh,tiles-config.sh}`, `data/tiles/config.json` |
+| Карта: зум, границы, слои, тайлы | `frontend/src/features/map/{MapController.ts,layers.ts,MapView.tsx,api.ts}`, `frontend/src/shared/lib/coords.ts`, `backend/app/modules/events/router.py` (`events_map`), `scripts/up.sh`, `data/tiles/config.json` |
 | Маршрутизация/редактор маршрута | `backend/app/modules/routing/*`, `backend/app/integrations/valhalla.py`, `backend/app/modules/routes/*`, `frontend/src/features/route-editor/*`, `frontend/src/pages/RouteEditorPage.tsx` |
 | Профиль высот/уклоны | `backend/app/geo/{elevation,analysis,simplify}.py`, `frontend/src/features/elevation-chart/*`, `backend/tests/unit/test_geo.py` |
 | Вход/сессии/пароли | `backend/app/modules/auth/*`, `backend/app/core/{security,rate_limit}.py`, `frontend/src/shared/api/{client,session}.ts`, `frontend/src/pages/auth/*` |
@@ -177,13 +177,13 @@ Traefik (TLS, labels в docker-compose.yml) → Caddy (Caddyfile: SPA, /api, /fi
 - **Координаты**: в API/GeoJSON порядок `[lon, lat]`, в MapLibre/Leaflet-подобном фасаде `[lat, lng]`.
   Единственные места перестановки — `frontend/src/shared/lib/coords.ts` и граница `features/map/MapController.ts`.
 - **`frontend/dist` не собирается Docker'ом**: контейнер `proxy` монтирует готовый `./frontend/dist`.
-  После `git pull` без `./scripts/deploy.sh` отдаётся старая SPA.
+  После `git pull` без `./scripts/up.sh` отдаётся старая SPA.
 - **Два TLS-слоя**: `Caddyfile` рассчитан на общий Traefik (`auto_https off`, слушает `:80`);
   `Caddyfile.standalone` — только если Traefik нет. Смешать = `ERR_TOO_MANY_REDIRECTS`.
 - **`/fonts/*` без `/tiles`**: tileserver-gl переписывает URL глифов в абсолютный путь, поэтому в Caddy
   отдельный `handle /fonts/*` — иначе вместо подписей улиц уходит SPA.
 - **Valhalla не собирает высоты** (`build_elevation: False`): SRTM-скачивание виснет/падает; высоты идут
-  через Open-Meteo, при наличии DEM — из Valhalla. Битые `.hgt` лечатся `scripts/valhalla-fix-elevation.sh`.
+  через Open-Meteo, при наличии DEM — из Valhalla; данные графа и `.hgt` лежат в `data/valhalla/`.
 - **PostGIS-тег закреплён** (`postgis/postgis:16-3.4`): в 18-м каталог данных другой, старый volume «теряется».
 - **Аутентификация**: access-токен только в памяти (в `localStorage` — лишь копия для F5), refresh —
   HttpOnly-cookie + double-submit CSRF (`X-CSRF-Token` из cookie `kolesa_csrf`). Не «упрощайте» до cookie-only.

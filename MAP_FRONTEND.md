@@ -2,7 +2,7 @@
 
 SPA на **SolidJS + TypeScript + Vite** (не React!), Tailwind с CSS-переменными, @solidjs/router,
 TanStack Query (`@tanstack/solid-query`), Kobalte для a11y-примитивов, MapLibre GL, uPlot, Valibot.
-Сборка статики: `npm run build` → `dist/`, который монтирует Caddy-контейнер (`scripts/deploy.sh`).
+Сборка статики: `npm run build` → `dist/`, который монтирует Caddy-контейнер (`scripts/up.sh`).
 
 Алиас: `@` → `frontend/src` (`vite.config.ts`, `tsconfig.json`), но в коде импорты относительные —
 не смешивайте стили.

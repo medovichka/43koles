@@ -1,34 +1,7 @@
-# Проверка/подготовка данных карты.
+# Подготовка данных карты изолирована от запуска стека.
 #
-# ВАЖНО: init-сервисы здесь НЕ блокируют остальной стек. Раньше здесь стояло
-#   valhalla → depends_on → init-valhalla (condition: service_completed_successfully)
-# и падение подготовки PBF (например, exit 2 от osmium) валило ВЕСЬ `docker compose up`:
-# не стартовали db, cache, api, proxy. Подготовка карты — задача данных, а не условие
-# работоспособности приложения.
-#
-# Данные готовятся заранее и осознанно:
-#   ./scripts/up.sh                 # весь цикл (карта + Valhalla + БД + SPA + стек)
-#   ./scripts/setup-map.sh --force  # только тайлы/PBF
-#   ./scripts/valhalla-up.sh        # только граф маршрутизации
-#
-# Одноразовые задачи ниже запускаются явно (`docker compose run --rm init-valhalla`)
-# и не участвуют в `up`.
-
-services:
-  init-tiles:
-    image: alpine:3.20
-    working_dir: /work
-    volumes:
-      - ./:/work
-    command: ["sh", "scripts/tiles-config.sh"]
-    profiles: ["init"]        # не поднимается в обычном `docker compose up`
-    restart: "no"
-
-  init-valhalla:
-    image: iboates/osmium:latest
-    working_dir: /work
-    volumes:
-      - ./:/work
-    command: ["sh", "scripts/init-valhalla.sh"]
-    profiles: ["init"]
-    restart: "no"
+# Всё делает один скрипт — `./scripts/up.sh`: обрезка PBF, шрифты, стили, сборка MBTiles
+# (tilemaker), данные Valhalla, SPA, миграции, запуск и проверка контейнеров.
+# Никаких init-сервисов в `docker compose up` нет: подготовка данных — осознанный шаг,
+# её падение не должно валить стек.
+services: {}

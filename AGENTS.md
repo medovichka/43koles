@@ -18,6 +18,6 @@
 - Не менять молча: политику координат (`[lon,lat]` в API ↔ `[lat,lng]` на карте, места конвертации —
   `frontend/src/shared/lib/coords.ts` и `features/map/MapController.ts`), схему доступа (access-токен в
   памяти + HttpOnly refresh + double-submit CSRF), сборку фронта (Docker не собирает `frontend/dist` —
-  нужен `scripts/deploy.sh`), `auto_https off` в `Caddyfile` (TLS на Traefik), `build_elevation: False`
+  нужен `scripts/up.sh`), `auto_https off` в `Caddyfile` (TLS на Traefik), `build_elevation: False`
   в Valhalla.
 - Нашли новый файл/слой — добавьте строку в нужный `MAP_*`. Карта должна оставаться верной.

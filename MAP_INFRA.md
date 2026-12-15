@@ -29,17 +29,12 @@
 Ярлыки Traefik (в `proxy`): роутеры `kolesa-http` (entrypoint `web`, только для HTTP-01) и `kolesa`
 (`websecure`, `tls.certresolver=le`), сервис `kolesa` → порт 80 контейнера.
 
-## 2. `docker-compose.override.yml` — подготовка данных
+## 2. `docker-compose.override.yml`
 
-Два одноразовых init-сервиса в профиле `init` (в обычном `up` не поднимаются и **не блокируют** стек):
-
-| Сервис | Образ | Что делает |
-|---|---|---|
-| `init-tiles` | `alpine:3.20` | `sh scripts/tiles-config.sh` — мгновенно пишет стили и конфиг tileserver-gl (см. известное расхождение с путём конфига в разделе 8). |
-| `init-valhalla` | `iboates/osmium:latest` | `sh scripts/init-valhalla.sh` — готовит/обрезает `data/valhalla/kirov.osm.pbf`. |
-
-Раньше здесь была зависимость `valhalla → init-valhalla (service_completed_successfully)`, из-за которой
-падение osmium валило весь `up`. Не возвращайте: данные готовятся осознанно через `scripts/`.
+Пустой (`services: {}`): подготовка данных полностью вынесена в `scripts/up.sh`. Раньше здесь были
+init-сервисы `init-tiles`/`init-valhalla` и зависимость `valhalla → init-valhalla
+(service_completed_successfully)`, из-за которой падение osmium валило весь `up`. Теперь
+`docker compose up` поднимает только стек и не зависит от подготовки карты.
 
 ## 3. Caddy
 
@@ -60,26 +55,31 @@
 Использовать **вместо** рабочего, не вместе: два TLS-слоя дают `ERR_TOO_MANY_REDIRECTS`.
 При переключении раскомментируйте порты `proxy` в `docker-compose.yml` и уберите ярлыки Traefik.
 
-## 4. `scripts/` — 13 скриптов
+## 4. `scripts/` — один скрипт подъёма
 
 | Скрипт | Назначение | Когда запускать |
 |---|---|---|
-| `up.sh` | Одна команда: карта, Valhalla, БД, SPA, контейнеры. Флаги `--rebuild-map`, `--rebuild-valhalla`, `--with-admin`, `--fast`. Шаги идемпотентны. | первый запуск, обычный перезапуск |
-| `deploy.sh` | `npm ci && npm run build` в `frontend/`, затем `docker compose up -d --build`. Без `--no-build` — только перезапуск. | после `git pull` (иначе отдаётся старая SPA) |
-| `bootstrap.sh` | Хостовый fallback подготовки `data/tiles` + `data/valhalla/kirov.osm.pbf` без init-контейнеров. | старый docker-compose v1, закрытая сеть у контейнеров |
+| `up.sh` | **Единственная команда на сервере**: готовит данные (PBF → обрезка/osmium → шрифты → стили/конфиг → MBTiles tilemaker → граф Valhalla), собирает SPA, поднимает БД/кэш/миграции/api/worker/scheduler/valhalla/tiles/proxy и проверяет стек. Флаги: `--rebuild-map`, `--rebuild-valhalla`, `--with-admin`, `--fast`. Шаги идемпотентны. `DATA_SRC=/путь/к/data` — долить данные rsync'ом с другой машины. | первый запуск, обычный перезапуск, после `git pull` |
 | `dev-env.sh` | `source`: env для запуска без Docker (localhost вместо db/cache, файлы и БД в `$HOME`). | локальная разработка бэкенда |
-| `local-pg-init.sh` | Кластер PostgreSQL+PostGIS в домашнем каталоге (в Arch нет сервера `postgresql`, Docker недоступен). | локальная БД без Docker |
-| `local-pg-init.sql` | Идемпотентная подготовка роли/БД `kolesa`, схемы, прав (запуск от суперпользователя). | вместе с предыдущим |
-| `setup-map.sh` | Полный цикл карты: скачать/обрезать PBF, удалить военные объекты, конфиг+стили tileserver-gl, собрать MBTiles, перезапустить `tiles`, проверить. `--force`. | пересборка тайлов |
-| `build-tiles.sh` | Автономная сборка `kirov.mbtiles` + стилей через tilemaker (конфиг и Lua создаёт сам). `FORCE=1` — пересобрать этапы. | нужен нестандартный вырез/стиль |
-| `tiles-config.sh` | За миллисекунды пишет стили `data/tiles/styles/*.json` и конфиг (tileserver-gl падает без каталога стилей). **Известный баг:** конфиг пишется в `data/config.json`, а compose монтирует `./data/tiles:/data` и ждёт `data/tiles/config.json`; верный путь пишут `setup-map.sh`/`build-tiles.sh`. | перед первым `up`, внутри `init-tiles` |
-| `init-valhalla.sh` | Готовит `kirov.osm.pbf` (~135 МБ) через osmium внутри контейнера; идемпотентен. | подготовка графа, внутри `init-valhalla` |
-| `valhalla-up.sh` | Локальная Valhalla через rootless **podman** (без Docker/root), граф собран из `kirov.osm.pbf`. | dev-маршрутизация без Docker |
-| `valhalla-down.sh` | Остановить/удалить `kolesa-valhalla`; граф остаётся. | — |
-| `valhalla-fix-elevation.sh` | Лечение «Corrupt elevation data»: удалить битые `.hgt` из `elevation_data`, пересобрать тайлы; `--dry-run`. | высоты стали 0 / ошибка `/height` |
+| `local-pg-init.sh` + `.sql` | Кластер PostgreSQL+PostGIS в домашнем каталоге (без Docker). | локальная БД без Docker |
 
-Порядок подготовки карты: `setup-map.sh` (или `up.sh`) → `data/tiles/kirov.mbtiles` + `config.json` +
-`styles/` → контейнер `tiles`; параллельно `valhalla-up.sh`/`init-valhalla.sh` → `data/valhalla/`.
+Остальные скрипты (`setup-map`, `build-tiles`, `tiles-config`, `init-valhalla`, `bootstrap`,
+`valhalla-up/down/fix-elevation`, `deploy`) удалены — их шаги перенесены в `up.sh`.
+
+Что делает `up.sh` по порядку:
+
+1. Проверяет окружение (docker/compose, backend/.env, node ≥ 22, сеть `traefik_net`).
+2. Если задан `DATA_SRC` — rsync'ит отсутствующие `data/valhalla/` и `data/tiles/`.
+3. Карта: если нет `data/tiles/kirov.mbtiles` или `data/valhalla/kirov.osm.pbf` — находит/скачивает
+   исходный PBF, обрезает osmium'ом по bbox `46.0,55.8,54.2,61.3`, вырезает военные объекты,
+   качает шрифты Noto Sans, пишет `data/tiles/config.json` и стили `kirov-light/dark.json`,
+   собирает MBTiles через tilemaker (`--threads 2 --store`, ~1–3 мин), проставляет metadata.bounds.
+4. Valhalla: `docker compose up -d valhalla` и ожидание `/status` (граф собирается при первом старте, 1–3 мин).
+5. `db` + `cache` → `migrate` (`alembic upgrade head`).
+6. SPA: `npm ci && npm run build` в `frontend/` (без `--fast`).
+7. `docker compose up -d --build` (без `--fast`) и проверки: api healthy, api→valhalla, стиль и
+   тестовый тайл `12/2613/1220.pbf`, ответ сайта по HTTPS через Traefik.
+8. `--with-admin` — создание администратора через CLI.
 
 ## 5. `data/` — сгенерированные данные (почти всё в `.gitignore`)
 
@@ -109,38 +109,39 @@ data/
 ## 7. Типовой цикл
 
 ```bash
-# первый запуск на сервере
+# первый запуск на сервере (всё по очереди: данные → SPA → стек → проверки)
 ./scripts/up.sh --with-admin
 
-# обновление кода (обязательно оба шага)
+# обновление кода — те же одни ворота (данные переиспользуются, SPA и backend пересобираются)
 git pull
-./scripts/deploy.sh
+./scripts/up.sh
 
-# только перезапуск, без пересборки
-./scripts/deploy.sh --no-build
+# только перезапуск, без пересборки SPA/образов
+./scripts/up.sh --fast
 
-# данные карты
-./scripts/setup-map.sh --force      # тайлы/PBF
-./scripts/valhalla-up.sh            # граф маршрутизации (podman, локально)
+# пересобрать данные
+./scripts/up.sh --rebuild-map       # MBTiles/PBF
+./scripts/up.sh --rebuild-valhalla  # граф Valhalla
+DATA_SRC=/mnt/Dev/repos/43koles/data ./scripts/up.sh   # долить data/ с другой машины
 
 # диагностика
 docker compose logs -f api worker scheduler proxy
-curl -s 127.0.0.1:8080/healthz      # тайлы
+curl -s 127.0.0.1:8080/styles/kirov-dark/style.json   # тайлы
 docker compose run --rm api python cli.py check-health
 ```
 
 ## 8. Инфраструктурные грабли (проверены на практике)
 
-- `frontend/dist` не собирается Docker'ом: после `git pull` без `deploy.sh` фронт старый.
+- `frontend/dist` не собирается Docker'ом: его собирает `./scripts/up.sh` (`npm ci && npm run build`).
 - `api` наружу не публикуется; отладка снаружи — временно раскомментировать `ports: 127.0.0.1:8091:8000`.
   В шапке `docker-compose.yml` про это остался устаревший текст.
 - Два TLS-слоя (Traefik + standalone Caddy) = цикл редиректов; `auto_https off` обязателен за Traefik.
 - `/fonts/*` нужно проксировать отдельно от `/tiles/*`.
-- `scripts/tiles-config.sh` кладёт конфиг в `data/config.json`, хотя `tiles` монтирует `./data/tiles:/data`
-  и читает `/data/config.json` = `data/tiles/config.json` (в git лежит правильный). Перед `up` проверяйте
-  `ls data/tiles/config.json`; воспроизвести конфиг — `scripts/setup-map.sh` или `build-tiles.sh`.
+- Конфиг и стили tileserver-gl лежат в `data/tiles/config.json` и `data/tiles/styles/*.json` (в git —
+  только `config.json`; стили пишет `up.sh`); `tiles` монтирует `./data/tiles:/data`.
+- Данные (`data/valhalla`, `data/tiles/*.mbtiles`, `fonts/`) в git не входят: на новом сервере `up.sh`
+  их соберёт/скачает сам, или `DATA_SRC=/путь/к/data ./scripts/up.sh` дольёт rsync'ом.
 - Valhalla-том **не** монтировать `:ro`; `build_elevation: False` — иначе старт графа может зависнуть.
 - PostGIS-тег не поднимать без миграции данных: у 18-го другой путь каталога данных.
-- init-сервисы в профиле `init`: `docker compose --profile init run --rm init-valhalla`.
 - `traefik_net` может отсутствовать на свежей машине — сначала поднять `~/repos/multi_traefik`.
 - Секреты: `K43_JWT_SECRET` короче 32 байт приложение не примет; ротация — через `K43_JWT_PREVIOUS_KEYS`.

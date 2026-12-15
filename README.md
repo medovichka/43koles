@@ -12,7 +12,7 @@
 | Backend | Python 3.12, FastAPI, Pydantic v2, SQLAlchemy 2 async, asyncpg, PostgreSQL 16 + PostGIS, Valkey, TaskIQ, Alembic |
 | Frontend | SolidJS, TypeScript, Vite, TanStack Query, Kobalte, MapLibre GL, uPlot, Valibot |
 | Карта | Valhalla (маршрутизация), tileserver-gl + MBTiles (тайлы Киров + ~7 км) |
-| Инфраструктура | Docker Compose, Caddy за общим Traefik, 13 скриптов подготовки карты и деплоя |
+| Инфраструктура | Docker Compose, Caddy за общим Traefik, один скрипт `scripts/up.sh` |
 
 ## Быстрый старт
 
@@ -25,11 +25,11 @@ cp backend/.env.example backend/.env        # заполнить секреты
 ./scripts/up.sh --with-admin                # карта, Valhalla, БД, SPA, контейнеры
 ```
 
-После обновления кода обязательно пересобрать SPA — контейнер `proxy` монтирует готовый `frontend/dist`:
+После обновления кода — те же одни ворота (пересоберёт SPA и backend, данные переиспользует):
 
 ```bash
 git pull
-./scripts/deploy.sh
+./scripts/up.sh
 ```
 
 Локальный запуск без Docker описан в `RUN_LOCAL.md` и `README_LOCAL_VALHALLA.md`.
@@ -39,7 +39,7 @@ git pull
 ```
 backend/     FastAPI-приложение, миграции, тесты, CLI
 frontend/    SPA SolidJS, тесты, конфиги сборки
-scripts/     запуск, деплой, подготовка карты и Valhalla
+scripts/     up.sh (запуск, деплой, подготовка карты и Valhalla), dev-env/local-pg
 data/        сгенерированные тайлы и граф маршрутизации (в git не входят)
 docker-compose.yml, Caddyfile, Caddyfile.standalone
 ConsensualCondensation.md   мастер-документ: ТЗ, архитектура, БД, API

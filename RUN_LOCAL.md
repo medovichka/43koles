@@ -26,7 +26,7 @@
 
 Публичные тайлы OSM/Carto не используются: стандартный стиль рисует `landuse=military` / `military=*`.
 Тайлы области «Киров + ~20 км» собираются из `data/valhalla/kirov.osm.pbf` скриптом
-`scripts/build-tiles.sh` (osmium `tags-filter --invert-match nwr/military …` + tilemaker) в
+`scripts/up.sh` (osmium `tags-filter --invert-match nwr/military …` + tilemaker) в
 `data/tiles/kirov.mbtiles` и раздаются контейнером `tiles` (tileserver-gl, конфиг
 `data/tiles/config.json`, стили `kirov-light` / `kirov-dark`). Caddy проксирует `/tiles/*` → `tiles:8080`.
 Переопределить адрес тайлов можно через `VITE_TILE_URL`.
@@ -79,7 +79,7 @@ alembic upgrade head                         # 80 + 7 SQL-инструкций �
 
 > **Деплой на сервер:** `frontend/dist` не хранится в git и не собирается `docker compose up --build`.
 > Контейнер `proxy` монтирует уже собранный `./frontend/dist` (read-only), поэтому после `git pull`
-> нужно пересобрать SPA: `./scripts/deploy.sh` (сборка + compose) или вручную
+> нужно пересобрать SPA: `./scripts/up.sh` (сборка + compose) или вручную
 > `cd frontend && npm ci && npm run build`, затем `docker compose up -d --build`.
 > Без этого backend обновится, а на сайте останется старая сборка фронтенда.
 

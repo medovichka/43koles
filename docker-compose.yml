@@ -70,7 +70,7 @@ services:
     # Порты наружу не публикуются: backend ходит по сети compose (valhalla:8002).
 
   # Self-hosted тайлы (Киров + ~20 км, без военных объектов) из ./data/tiles/kirov.mbtiles,
-  # см. scripts/build-tiles.sh и data/tiles/config.json (стили kirov-light / kirov-dark).
+  # см. scripts/up.sh и data/tiles/config.json (стили kirov-light / kirov-dark).
   tiles:
     image: maptiler/tileserver-gl:v4.10.0
     restart: unless-stopped
@@ -147,7 +147,7 @@ services:
   # HTTPS терминирует ХОСТОВЫЙ Caddy (он проксирует домен на 127.0.0.1:8091), поэтому здесь
   # auto_https off и только HTTP — иначе два Caddy редиректят друг на друга (ERR_TOO_MANY_REDIRECTS).
   # SPA берётся из ./frontend/dist — dist НЕ собирается этим compose-файлом и не лежит в git,
-  # после git pull запустите ./scripts/deploy.sh.
+  # после git pull запустите ./scripts/up.sh.
   proxy:
     image: caddy:latest
     restart: unless-stopped

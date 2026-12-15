@@ -22,7 +22,7 @@ export const KIROV_CENTER: LatLng = [58.6035, 49.6679];
 /** Кировская область ([south, west], [north, east]): дальше области карту нельзя ни сдвинуть, ни отдалить. */
 /**
  * 4 точки = bbox сборки тайлов (46.0,55.8,54.2,61.3) в порядке MapLibre [lat, lon]:
- * [[S,W],[N,E]]. Должны совпадать с BBOX в scripts/setup-map.sh и с metadata.bounds MBTiles.
+ * [[S,W],[N,E]]. Должны совпадать с BBOX в scripts/up.sh и с metadata.bounds MBTiles.
  */
 export const KIROV_BOUNDS: [[number, number], [number, number]] = [[58.540, 49.551], [58.667, 49.789]];
 export const ROUTE_MIN_ZOOM = 6;
