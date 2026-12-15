@@ -124,7 +124,9 @@ def test_stranger_cannot_see_foreign_draft_but_sees_public():
 def test_capability_matrix():
     assert capabilities(None, OWNER.id, None) == frozenset()
     assert capabilities(STRANGER, OWNER.id, None) == frozenset()
-    assert capabilities(OWNER, OWNER.id, None) == frozenset(Cap) == capabilities(ADMIN, OWNER.id, None)
+    assert capabilities(OWNER, OWNER.id, None) == frozenset(Cap)
+    # admin — только модерация: видит непубличное и заявки, но не ведёт кабинет организатора
+    assert capabilities(ADMIN, OWNER.id, None) == frozenset({Cap.VIEW_PRIVATE, Cap.VIEW_REGISTRATIONS})
     co = capabilities(CO, OWNER.id, "co_organizer")
     assert Cap.EDIT in co and Cap.MANAGE_REGISTRATIONS in co and Cap.ENTER_RESULTS in co
     assert Cap.DELETE not in co and Cap.MANAGE_COLLABORATORS not in co

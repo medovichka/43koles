@@ -25,7 +25,7 @@ test("таблица данных: липкая шапка столбцов вн
 test("ошибки полей: :user-invalid и aria-invalid дают одну и ту же рамку", () => {
   const rule = /input:user-invalid[^{]*\{[^}]*border-color:\s*rgb\(var\(--danger\)\)/;
   assert.match(css, rule, "правило :user-invalid отсутствует — пустая форма останется без ошибок");
-  assert.match(css, /textarea\[aria-invalid="true"\]\s*\{[^}]*border-color/);
+  assert.match(css, /\[aria-invalid="true"\][^{]*\{[^}]*border-color:\s*rgb\(var\(--danger\)\)/);
   assert.match(css, /textarea:user-invalid/);
   assert.match(css, /select\[aria-invalid="true"\]/);
 });
