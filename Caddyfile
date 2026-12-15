@@ -20,8 +20,12 @@
 		Permissions-Policy "geolocation=(self), camera=(), microphone=()"
 	}
 
+	# Внутренние эндпоинты (опрошены только из сети compose) снаружи не отдаём.
+	# Важно: handle с матчером стоит до fallback-`handle {}`, иначе SPA перехватит их.
 	@internal path /healthz /readyz /metrics
-	respond @internal 404
+	handle @internal {
+		respond 404
+	}
 
 	# SSE уведомлений: без буферизации
 	handle /api/v1/users/me/notifications/stream {
