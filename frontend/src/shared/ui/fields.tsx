@@ -107,7 +107,7 @@ export const TextField: Component<TextFieldProps> = (props) => (
         autocomplete={props.autocomplete} inputmode={props.inputmode} maxLength={props.maxLength} minLength={props.minLength}
         pattern={props.pattern} min={props.min} max={props.max}
         step={props.step} disabled={props.disabled} readOnly={props.readOnly} required={props.required}
-        class={inputClass} {...errorProps(props.error, a.errorId, a.hintId)}
+        class={cn(inputClass, props.class)} {...errorProps(props.error, a.errorId, a.hintId)}
         onInput={(e) => props.onInput(e.currentTarget.value)} onBlur={() => props.onBlur?.()}
       />
     )}

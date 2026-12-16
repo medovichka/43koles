@@ -1,7 +1,9 @@
 import type { Component } from "solid-js";
-import { For, Show, createMemo, createSignal, onCleanup, onMount } from "solid-js";
+import { For, Show, createEffect, createMemo, createSignal, onCleanup, onMount } from "solid-js";
 import { Portal } from "solid-js/web";
 import { Icon } from "../../shared/ui/icon";
+import { Button } from "../../shared/ui/button";
+import { TextField } from "../../shared/ui/fields";
 import { cn } from "../../shared/ui/cn";
 import { daysInMonth, humanRuDate, isDstDay, maskRuDate, maskRuTime, parseRuDate, parseRuTime } from "./event-form";
 
@@ -254,12 +256,40 @@ interface DateTimeFieldProps {
   class?: string;
 }
 
-/** Дата + время одной кнопкой: открывает пикер с предзаполненными датой и временем. */
+/** Дата и время: поля «ДД.ММ.ГГГГ» + «ЧЧ:ММ» и кнопка, открывающая календарь с предзаполненными значениями. */
 export const DateTimeField: Component<DateTimeFieldProps> = (props) => {
   const [open, setOpen] = createSignal(false);
   let anchor: HTMLSpanElement | undefined;
   const caption = createMemo(() => humanRuDate(props.date, props.time));
   const dst = createMemo(() => (props.timezone && props.date && parseRuDate(props.date) ? isDstDay(props.date, props.timezone) : false));
+  const [dateText, setDateText] = createSignal(props.date ? props.date.split("-").reverse().join(".") : "");
+  const [timeText, setTimeText] = createSignal(props.time || "");
+  // внешнее изменение значения (загрузка события, пикер, отмена) — синхронизируем, свой ввод не трогаем
+  let lastDate = props.date;
+  let lastTime = props.time;
+  createEffect(() => {
+    if (props.date !== lastDate) { lastDate = props.date; setDateText(props.date ? props.date.split("-").reverse().join(".") : ""); }
+  });
+  createEffect(() => {
+    if (props.time !== lastTime) { lastTime = props.time; setTimeText(props.time || ""); }
+  });
+
+  const onDateInput = (raw: string) => {
+    const masked = maskRuDate(raw);
+    setDateText(masked);
+    if (!masked) { props.onDate(""); return; }
+    const iso = parseRuDate(masked);
+    if (iso) props.onDate(iso);
+  };
+  const onTimeInput = (raw: string) => {
+    const masked = maskRuTime(raw);
+    setTimeText(masked);
+    if (!masked) { props.onTime(""); return; }
+    const t = parseRuTime(masked);
+    if (t) props.onTime(t);
+  };
+  const clear = () => { setDateText(""); setTimeText(""); props.onDate(""); props.onTime(""); };
+
   return (
     <fieldset class={cn("flex flex-col gap-2", props.class)}>
       <legend class="mb-1 text-sm font-medium text-fg">
@@ -268,15 +298,25 @@ export const DateTimeField: Component<DateTimeFieldProps> = (props) => {
       </legend>
       <Show when={props.hint}><p class="text-xs text-muted">{props.hint}</p></Show>
       <span ref={anchor} class="contents" aria-hidden="true" />
-      <button type="button" onClick={() => setOpen(true)} aria-haspopup="dialog" aria-expanded={open()}
-        class="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl border border-border-strong bg-surface px-3 text-sm font-medium text-fg hover:border-accent hover:bg-surface-2 focus-visible:border-accent">
-        <Icon name="calendar" size={18} class="text-accent" />{props.date ? "Изменить дату и время" : "Выбрать дату и время"}
-      </button>
+      <div class="grid grid-cols-[minmax(0,1fr)_7rem] gap-2.5">
+        <TextField label={`Дата: ${props.label}`} hideLabel value={dateText()} onInput={onDateInput} placeholder="ДД.ММ.ГГГГ"
+          inputmode="numeric" maxLength={10} error={props.dateError} required={props.required}
+          autocomplete="off" />
+        <TextField label={`Время: ${props.label}`} hideLabel value={timeText()} onInput={onTimeInput} placeholder="ЧЧ:ММ"
+          inputmode="numeric" maxLength={5} error={props.timeError} required={props.required}
+          autocomplete="off" />
+      </div>
+      <div class="flex flex-wrap items-center gap-2">
+        <button type="button" onClick={() => setOpen(true)} aria-haspopup="dialog" aria-expanded={open()}
+          class="inline-flex min-h-11 flex-1 items-center justify-center gap-2 rounded-xl border border-border-strong bg-surface px-3 text-sm font-medium text-fg hover:border-accent hover:bg-surface-2 focus-visible:border-accent">
+          <Icon name="calendar" size={18} class="text-accent" />{props.date ? "Изменить дату и время" : "Выбрать дату и время"}
+        </button>
+        <Show when={!props.required}>
+          <Button type="button" size="sm" variant="ghost" icon="x" onClick={clear} aria-label={`Отменить: ${props.label}`}>Отменить</Button>
+        </Show>
+      </div>
       <Show when={caption()}>
-        <p class="text-sm text-fg"><span class="visually-hidden">Выбрано: </span>{caption()}</p>
-      </Show>
-      <Show when={props.dateError || props.timeError}>
-        <p class="text-sm text-danger">{props.dateError ?? props.timeError}</p>
+        <p class="text-xs text-muted"><span class="visually-hidden">Выбрано: </span>{caption()}</p>
       </Show>
       <Show when={dst()}>
         <p class="flex items-start gap-1.5 text-xs text-warning"><Icon name="alert" size={14} class="mt-0.5" />В этот день в часовом поясе события переводят часы — сверьте время старта.</p>
