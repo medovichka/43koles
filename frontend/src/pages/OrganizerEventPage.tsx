@@ -433,11 +433,11 @@ export default function OrganizerEventPage() {
                     </Show>
 
                     <FieldShell label="Название" required error={errors().title} hint="Для календаря и заголовка страницы события">
-                      {(a) => <input id={a.id} class={inputClass} value={title()} maxLength={200} placeholder="Напр. Кубок Вятки — шоссейная гонка" {...errorProps(errors().title, a.errorId, a.hintId)} onInput={(e) => { setTitle(e.currentTarget.value); clearError("title"); }} />}
+                      {(a) => <input id={a.id} class={inputClass} value={title()} maxLength={200} placeholder="Напр. Кубок Вятки — шоссейная гонка" {...errorProps(errors().title, a.errorId, a.hintId)} onInput={(e) => { setTitle(e.currentTarget.value); if (errors().title) clearError("title"); }} />}
                     </FieldShell>
 
                     <FieldShell label="Краткий анонс" error={errors().summary} hint="Одно-два предложения — показываются в ленте событий">
-                      {(a) => <input id={a.id} class={inputClass} value={summary()} maxLength={500} {...errorProps(errors().summary, a.errorId, a.hintId)} onInput={(e) => { setSummary(e.currentTarget.value); clearError("summary"); }} />}
+                      {(a) => <input id={a.id} class={inputClass} value={summary()} maxLength={500} {...errorProps(errors().summary, a.errorId, a.hintId)} onInput={(e) => { setSummary(e.currentTarget.value); if (errors().summary) clearError("summary"); }} />}
                     </FieldShell>
 
                     <div class="grid gap-4 sm:grid-cols-3">

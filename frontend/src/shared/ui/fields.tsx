@@ -42,8 +42,10 @@ export function FieldShell(props: FieldShellProps) {
         errorId: props.error ? errId : undefined,
         hintId: props.hint ? descId : undefined,
       })}
-      <Show when={props.hint}><p id={descId} class="text-xs text-muted">{props.hint}</p></Show>
-      <Show when={props.error}>
+      {/* fallback обязателен: <Show> без fallback пересоздаёт дочерний узел при каждом переключении условия,
+          а вместе с ним — и поле ввода (фокус пропадает после первой буквы). */}
+      <Show when={props.hint} fallback={null}><p id={descId} class="text-xs text-muted">{props.hint}</p></Show>
+      <Show when={props.error} fallback={null}>
         <p id={errId} class="flex items-center gap-1 text-sm text-danger"><Icon name="alert" size={14} />{props.error}</p>
       </Show>
     </div>
