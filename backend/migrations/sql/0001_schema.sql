@@ -58,7 +58,7 @@ CREATE TABLE users (
   email_verified_at timestamptz,
   vk_user_id        bigint UNIQUE,
   avatar_file_id    uuid,
-  profile_public    boolean NOT NULL DEFAULT false,
+  profile_public    boolean NOT NULL DEFAULT true,
   pd_consent_at     timestamptz,
   token_version     integer NOT NULL DEFAULT 0,
   blocked_at        timestamptz,

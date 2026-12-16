@@ -134,7 +134,7 @@ class AuthService:
         user = User(
             email=email, password_hash=await hash_password(data.password), last_name=data.last_name,
             first_name=data.first_name, middle_name=data.middle_name or None, city=data.city or None,
-            birth_year=data.birth_year, gender=data.gender, role="athlete", profile_public=False,
+            birth_year=data.birth_year, gender=data.gender, role="athlete", profile_public=True,
             pd_consent_at=utcnow(), token_version=0)
         try:
             await self.user_repo.add(user)
@@ -339,7 +339,7 @@ class AuthService:
             user = User(
                 email=profile.email.lower(), password_hash=await hash_password(new_opaque_token()),
                 last_name=profile.last_name or "—", first_name=profile.first_name or "—", role="athlete",
-                vk_user_id=profile.user_id, email_verified_at=utcnow(), pd_consent_at=utcnow(), profile_public=False)
+                vk_user_id=profile.user_id, email_verified_at=utcnow(), pd_consent_at=utcnow(), profile_public=True)
             try:
                 await self.user_repo.add(user)
             except IntegrityError as exc:

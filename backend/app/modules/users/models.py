@@ -27,7 +27,7 @@ class User(Base):
     email_verified_at: Mapped[datetime | None]
     vk_user_id: Mapped[int | None]
     avatar_file_id: Mapped[uuid.UUID | None]
-    profile_public: Mapped[bool] = mapped_column(default=False, server_default="false")
+    profile_public: Mapped[bool] = mapped_column(default=True, server_default="true")
     pd_consent_at: Mapped[datetime | None]
     token_version: Mapped[int] = mapped_column(default=0, server_default="0")
     blocked_at: Mapped[datetime | None]

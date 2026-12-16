@@ -122,7 +122,7 @@ export const RouteTab: Component<{ event: EventDetail }> = (props) => {
 
       <div class="flex flex-col gap-4">
         <Show when={showMap()}>
-          <MapView class="h-[44dvh] md:h-[460px]" points={[]} track={latlngs()} trackDiscipline={props.event.discipline.code} pois={pois()} cursor={cursor()} segment={segLatLngs()}
+          <MapView class="h-[44dvh] md:h-[460px]" points={[]} track={latlngs()} trackDiscipline={props.event.discipline.code} pois={pois()} waypoints={route.data?.waypoints ?? undefined} startPoint={props.event.start_point ? [props.event.start_point.lat, props.event.start_point.lon] : null} cursor={cursor()} segment={segLatLngs()}
             onTrackHover={onTrackHover} label="Карта маршрута. Профиль высот и таблица точек доступны ниже." />
           <Show when={geo.isFetching && selId() && !geo.data}><p class="text-sm text-muted" role="status">Загрузка трека…</p></Show>
         </Show>

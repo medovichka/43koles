@@ -34,6 +34,10 @@ export function patchEventInCaches(qc: QueryClient, id: string, patch: Partial<E
   qc.setQueriesData<InfiniteData<Page<EventCard>>>({ queryKey: qk.events.favorites }, (old) =>
     old ? { ...old, pages: old.pages.map((p) => ({ ...p, items: p.items.map((e) => (e.id === id ? { ...e, ...patch } : e)) })) } : old);
   qc.setQueriesData<EventDetail>({ queryKey: ["events", "detail"] }, (old) => (old && old.id === id ? { ...old, ...patch } : old));
+  // Детальные данные события могут быть в кэше под slug (ключ ["events","detail",slug]) — обновляем и их,
+  // иначе на странице события сердечко не менялось до следующего refetch.
+  qc.setQueriesData<EventDetail>({ predicate: (q) => Array.isArray(q.queryKey) && q.queryKey[0] === "events" && q.queryKey[1] === "detail" },
+    (old) => (old && old.id === id ? { ...old, ...patch } : old));
 }
 
 export function useToggleFavorite() {

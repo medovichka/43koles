@@ -195,7 +195,7 @@ class UsersService:
             role=data.role,
             email_verified_at=utcnow(),
             pd_consent_at=utcnow(),
-            profile_public=False,
+            profile_public=True,
             token_version=0,
         )
         await self.repo.add(user)

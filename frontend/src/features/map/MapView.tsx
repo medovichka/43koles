@@ -19,6 +19,10 @@ export interface MapViewProps {
   track?: readonly LatLng[] | null;
   trackDiscipline?: string;
   pois?: readonly MapPoi[];
+  /** Точка старта события — рисуется круглым маркером «1», как первая опорная точка в редакторе */
+  startPoint?: LatLng | null;
+  /** Опорные точки маршрута (редактор): нумерованные маркеры 1..N */
+  waypoints?: ReadonlyArray<{ lat: number; lon: number }>;
   cursor?: LatLng | null;
   segment?: readonly LatLng[] | null;
   onTrackHover?: (latlng: LatLng | null) => void;
@@ -57,6 +61,12 @@ export const MapView: Component<MapViewProps> = (props) => {
   createEffect(() => { ctrl()?.setRoutes(props.routes ?? []); });
   createEffect(() => { ctrl()?.setTrack(props.track ?? null, props.trackDiscipline ?? "road"); });
   createEffect(() => { ctrl()?.setPois(props.pois ?? []); });
+  createEffect(() => {
+    const wps = props.waypoints && props.waypoints.length
+      ? props.waypoints.map((w, i) => ({ id: `wp-${i}`, lat: w.lat, lon: w.lon }))
+      : props.startPoint ? [{ id: "start", lat: props.startPoint[0], lon: props.startPoint[1] }] : [];
+    ctrl()?.setEditorWaypoints(wps);
+  });
   createEffect(() => { ctrl()?.setCursor(props.cursor ?? null); });
   createEffect(() => { ctrl()?.setSegment(props.segment ?? null); });
   createEffect(() => { ctrl()?.highlight(props.highlightId ?? null); });

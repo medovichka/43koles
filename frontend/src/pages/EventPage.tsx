@@ -103,7 +103,7 @@ export default function EventPage() {
                 <div class="flex flex-wrap items-start justify-between gap-3">
                   <h1 class="min-w-0 flex-1">{e().title}</h1>
                   <div class="flex items-center gap-1">
-                    <IconButton icon="heart" label={e().is_favorite ? "Убрать из избранного" : "Добавить в избранное"} pressed={e().is_favorite} onClick={toggleFav} variant="secondary" class={e().is_favorite ? "text-danger" : ""} />
+                    <IconButton icon="heart" label={e().is_favorite ? "Убрать из избранного" : "Добавить в избранное"} pressed={e().is_favorite} onClick={toggleFav} variant="secondary" class={e().is_favorite ? "text-danger [&_svg]:fill-current" : ""} />
                     <IconButton icon="share" label="Поделиться" variant="secondary" onClick={share} />
                     <a href={`/api/v1/events/${e().id}/calendar.ics`} download={`${e().slug}.ics`} class="inline-flex h-11 w-11 items-center justify-center rounded-full border border-border-strong text-fg hover:bg-surface-2" aria-label="Добавить в календарь (.ics)" title="Добавить в календарь (.ics)"><Icon name="calendar" size={20} /></a>
                   </div>
