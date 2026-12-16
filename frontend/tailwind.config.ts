@@ -6,6 +6,10 @@ const token = (name: string) => `rgb(var(--${name}) / <alpha-value>)`;
 
 export default {
   content: ["./index.html", "./src/**/*.{ts,tsx}"],
+  future: {
+    // hover: только там, где есть настоящий указатель: на телефоне тап не «залипает» в hover-стиле (Tailwind v4 поведение)
+    hoverOnlyWhenSupported: true,
+  },
   theme: {
     screens: { sm: "640px", md: "768px", lg: "1024px", xl: "1280px", "2xl": "1536px" },
     extend: {
@@ -17,7 +21,7 @@ export default {
         road: token("disc-road"), mtb: token("disc-mtb"), gravel: token("disc-gravel"),
       },
       fontFamily: {
-        sans: ["Inter", "system-ui", "-apple-system", "Segoe UI", "Roboto", "Helvetica Neue", "Arial", "sans-serif"],
+        sans: ["system-ui", "-apple-system", "Segoe UI", "Roboto", "Helvetica Neue", "Arial", "sans-serif"],
         mono: ["ui-monospace", "SFMono-Regular", "Menlo", "Consolas", "monospace"],
       },
       minHeight: { tap: "44px" },

@@ -17,7 +17,7 @@ const variants: Record<Variant, string> = {
   danger: "bg-danger text-danger-fg hover:bg-danger/90",
 };
 const sizes: Record<Size, string> = {
-  sm: "min-h-9 px-3 text-sm md:min-h-9",
+  sm: "min-h-tap px-3 text-sm md:min-h-9",   // на телефоне 44px, с указателя (md) — компактнее
   md: "min-h-tap px-4 text-sm",
   lg: "min-h-12 px-6 text-base",
 };
@@ -42,9 +42,16 @@ export interface ButtonProps extends JSX.ButtonHTMLAttributes<HTMLButtonElement>
 }
 
 export const Button: Component<ButtonProps> = (props) => {
-  const [l, rest] = splitProps(props, ["variant", "size", "loading", "icon", "fullWidth", "class", "children", "disabled", "type"]);
+  const [l, rest] = splitProps(props, ["variant", "size", "loading", "icon", "fullWidth", "class", "children", "disabled", "type", "ref"]);
+  // Кнопка только с иконкой (children нет) обязана иметь aria-label: подпись задаёт вызывающий код
+  // («Удалить точку», «Закрыть»). Без неё скринридер скажет только «кнопка» — ловим в dev.
+  const iconOnly = () => l.icon !== undefined && l.children === undefined;
   return (
     <button
+      ref={(el: HTMLButtonElement) => {
+        if (typeof l.ref === "function") l.ref(el);
+        if (import.meta.env.DEV && iconOnly() && !rest["aria-label"]) console.error("Button: кнопка только с иконкой без aria-label", el);
+      }}
       type={l.type ?? "button"} class={buttonClass(l.variant, l.size, cn(l.fullWidth && "w-full", l.class))}
       disabled={l.disabled || l.loading} aria-busy={l.loading ? "true" : undefined} {...rest}
     >

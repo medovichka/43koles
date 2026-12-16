@@ -64,7 +64,7 @@ export function ProfileTab() {
         </Card>
         <Card class="flex flex-col gap-3">
           <h2 class="text-lg">Аватар</h2>
-          <Show when={u().avatar_url}><img src={u().avatar_url!} alt="Текущий аватар" width="96" height="96" class="h-24 w-24 rounded-full border border-border object-cover" /></Show>
+          <Show when={u().avatar_url}><img src={u().avatar_url!} alt="Аватар профиля" width="96" height="96" class="h-24 w-24 rounded-full border border-border object-cover" /></Show>
           <FileDropzone accept="image/jpeg,image/png,image/webp" extensions={[".jpg", ".jpeg", ".png", ".webp"]} maxBytes={5 * 1024 * 1024} label="Перетащите фото или нажмите" hint="JPEG, PNG или WebP до 5 МБ" busy={avatar.isPending} error={avatarError()}
             onReject={setAvatarError} onFile={(f) => { setAvatarError(undefined); avatar.mutate(f, { onError: (e) => setAvatarError(e instanceof Error ? e.message : "Не удалось загрузить") }); }} />
           <Show when={u().avatar_url}><Button variant="ghost" size="sm" class="self-start" onClick={() => avatar.mutate(null, { onError: () => toast.error("Не удалось удалить аватар") })}>Удалить аватар</Button></Show>

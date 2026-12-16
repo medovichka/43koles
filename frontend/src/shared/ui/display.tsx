@@ -120,3 +120,14 @@ export const LoadMore: Component<{ hasMore: boolean; loading: boolean; onClick: 
     <div class="flex justify-center py-4"><Button variant="secondary" loading={props.loading} onClick={props.onClick}>{props.label ?? "Показать ещё"}</Button></div>
   </Show>
 );
+
+// ───────────── Подписи статусов и ролей ─────────────
+/** Человекочитаемые подписи ролей пользователя и события (сырые коды API в UI не показываем). */
+export const ROLE_LABEL: Record<"athlete" | "organizer" | "admin", string> = { athlete: "Участник", organizer: "Организатор", admin: "Администратор" };
+export const EVENT_STATUS_LABEL: Record<"draft" | "pending_review" | "published" | "rejected" | "completed" | "cancelled", string> = {
+  draft: "Черновик", pending_review: "На модерации", published: "Опубликовано", rejected: "Отклонено", completed: "Завершено", cancelled: "Отменено",
+};
+export const REG_STATUS_LABEL: Record<"pending" | "confirmed" | "waitlist" | "cancelled" | "rejected", string> = {
+  pending: "На рассмотрении", confirmed: "Подтверждена", waitlist: "Лист ожидания", cancelled: "Отменена", rejected: "Отклонена",
+};
+export const COLLAB_ROLE_LABEL: Record<"co_organizer" | "timer", string> = { co_organizer: "Соорганизатор", timer: "Судья / хронометрист" };

@@ -12,7 +12,7 @@ import type {
 type AssignableRole = "athlete" | "organizer";
 import { formatDateTime } from "../shared/lib/format";
 import { Button, ButtonLink } from "../shared/ui/button";
-import { Badge, Card, EmptyState, ErrorState, Skeleton } from "../shared/ui/display";
+import { Badge, Card, EmptyState, ErrorState, ROLE_LABEL, Skeleton } from "../shared/ui/display";
 import { SelectField, TextArea, TextField } from "../shared/ui/fields";
 import { Dialog, Tabs } from "../shared/ui/overlays";
 import { DataTable, type Column } from "../shared/ui/table";
@@ -54,7 +54,6 @@ export default function AdminPage() {
       toast.success("Событие опубликовано");
       void qc.invalidateQueries({ queryKey: qk.admin.all });
       void qc.invalidateQueries({ queryKey: qk.events.all });   // статус события изменился — сбросить ленту/карту
-      void qc.invalidateQueries({ queryKey: qk.events.all });
     } catch (err) { toast.error(err instanceof Error ? err.message : "Ошибка одобрения"); }
   };
 
@@ -95,9 +94,9 @@ export default function AdminPage() {
     { key: "role", header: "Роль", cell: (u) => (
       // Аккаунты администраторов через веб-интерфейс не меняются: роль admin назначается только из CLI
       u.role === "admin"
-        ? <Badge tone="accent">admin</Badge>
+        ? <Badge tone="accent">{ROLE_LABEL.admin}</Badge>
         : <SelectField label="Роль" hideLabel value={u.role} onChange={(r) => void patchUser(u.id, { role: r as AssignableRole })}
-            options={[{ value: "athlete", label: "athlete" }, { value: "organizer", label: "organizer" }]} />
+            options={[{ value: "athlete", label: ROLE_LABEL.athlete }, { value: "organizer", label: ROLE_LABEL.organizer }]} />
     ) },
     { key: "st", header: "Статус", cell: (u) => (u.blocked_at ? <Badge tone="danger">Заблокирован</Badge> : <Badge tone="success">Активен</Badge>) },
     { key: "act", header: "Блокировка", align: "right", cell: (u) => (

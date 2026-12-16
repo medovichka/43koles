@@ -10,7 +10,7 @@ export function FavoritesTab() {
   return (
     <Show when={!q.isError} fallback={<ErrorState error={q.error} onRetry={() => void q.refetch()} />}>
       <Show when={!q.isPending} fallback={<Skeleton lines={4} />}>
-        <Show when={items().length} fallback={<EmptyState icon="heart" title="В избранном пусто" description="Нажмите на сердечко у события, чтобы не потерять его." action={<A href="/" class="font-medium">К календарю →</A>} />}>
+        <Show when={items().length} fallback={<EmptyState icon="heart" title="В избранном пусто" description="Отмечайте события в календаре кнопкой с сердечком — они появятся здесь." action={<A href="/" class="font-medium">К календарю →</A>} />}>
           <ul class="flex flex-col gap-3"><For each={items()}>{(e) => <li><EventCardView event={e} /></li>}</For></ul>
           <LoadMore hasMore={!!q.hasNextPage} loading={q.isFetchingNextPage} onClick={() => void q.fetchNextPage()} />
         </Show>

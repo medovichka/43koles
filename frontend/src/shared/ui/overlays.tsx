@@ -117,6 +117,8 @@ export interface TabsProps {
   /** Рендер панелей: монтируется только активная (ленивые вкладки) */
   panels: Record<string, () => JSX.Element>;
   class?: string;
+  /** Классы самой панели вкладки (отступы и прочее) */
+  panelClass?: string;
   /** Скелетон первой загрузки панели: тот же размер, что у будущей таблицы, чтобы не было рывка макета */
   fallback?: (value: string) => JSX.Element;
 }
@@ -124,6 +126,8 @@ export interface TabsProps {
 /**
  * Вкладки: Kobalte (roving tabindex, стрелки, Home/End), переключение с URL.
  * Выбранная вкладка прокручивается в видимую область — на мобильном ряд не помещается.
+ * Панель может получить фокус сама (tabindex=0 у Kobalte, когда внутри нет фокусируемых элементов):
+ * тогда её рамка остаётся, иначе снимаем шаблонный ring, не задевая вложенные контролы.
  */
 export const Tabs: Component<TabsProps> = (props) => {
   // Мемоизируем видимые вкладки: без этого filter() пересоздавал массив на каждом рендере
@@ -147,7 +151,7 @@ export const Tabs: Component<TabsProps> = (props) => {
     </KTabs.List>
     <For each={props.items}>
       {(t) => (
-        <KTabs.Content value={t.value} class="pt-4 focus-visible:outline-none">
+        <KTabs.Content value={t.value} class={cn("pt-4 focus-visible:[&:not(:has(:focus-visible))]:outline-none", props.panelClass)}>
           <Suspense fallback={props.fallback?.(t.value) ?? null}>{props.panels[t.value]?.()}</Suspense>
         </KTabs.Content>
       )}

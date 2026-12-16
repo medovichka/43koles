@@ -1,0 +1,2816 @@
+{
+  "version": 1,
+  "targets": [
+    "frontend/src"
+  ],
+  "items": [
+    {
+      "kind": "file",
+      "value": "frontend/src/app/App.tsx",
+      "file": "frontend/src/app/App.tsx",
+      "line": 1
+    },
+    {
+      "kind": "route",
+      "value": "/",
+      "line": 30,
+      "file": "frontend/src/app/App.tsx"
+    },
+    {
+      "kind": "route",
+      "value": "/archive",
+      "line": 31,
+      "file": "frontend/src/app/App.tsx"
+    },
+    {
+      "kind": "route",
+      "value": "/events/:slug",
+      "line": 32,
+      "file": "frontend/src/app/App.tsx"
+    },
+    {
+      "kind": "route",
+      "value": "/auth/login",
+      "line": 33,
+      "file": "frontend/src/app/App.tsx"
+    },
+    {
+      "kind": "route",
+      "value": "/auth/register",
+      "line": 34,
+      "file": "frontend/src/app/App.tsx"
+    },
+    {
+      "kind": "route",
+      "value": "/auth/verify-email",
+      "line": 35,
+      "file": "frontend/src/app/App.tsx"
+    },
+    {
+      "kind": "route",
+      "value": "/auth/forgot-password",
+      "line": 36,
+      "file": "frontend/src/app/App.tsx"
+    },
+    {
+      "kind": "route",
+      "value": "/auth/reset-password",
+      "line": 37,
+      "file": "frontend/src/app/App.tsx"
+    },
+    {
+      "kind": "route",
+      "value": "/me",
+      "line": 38,
+      "file": "frontend/src/app/App.tsx"
+    },
+    {
+      "kind": "route",
+      "value": "/organizer",
+      "line": 40,
+      "file": "frontend/src/app/App.tsx"
+    },
+    {
+      "kind": "route",
+      "value": "/organizer/events/new",
+      "line": 41,
+      "file": "frontend/src/app/App.tsx"
+    },
+    {
+      "kind": "route",
+      "value": "/organizer/events/:id",
+      "line": 42,
+      "file": "frontend/src/app/App.tsx"
+    },
+    {
+      "kind": "route",
+      "value": "/organizer/events/:id/route",
+      "line": 43,
+      "file": "frontend/src/app/App.tsx"
+    },
+    {
+      "kind": "route",
+      "value": "/admin",
+      "line": 44,
+      "file": "frontend/src/app/App.tsx"
+    },
+    {
+      "kind": "route",
+      "value": "*404",
+      "line": 45,
+      "file": "frontend/src/app/App.tsx"
+    },
+    {
+      "kind": "file",
+      "value": "frontend/src/app/guards.tsx",
+      "file": "frontend/src/app/guards.tsx",
+      "line": 1
+    },
+    {
+      "kind": "link",
+      "value": "/",
+      "line": 43,
+      "file": "frontend/src/app/guards.tsx"
+    },
+    {
+      "kind": "file",
+      "value": "frontend/src/app/layout/Shell.tsx",
+      "file": "frontend/src/app/layout/Shell.tsx",
+      "line": 1
+    },
+    {
+      "kind": "link",
+      "value": "/",
+      "line": 35,
+      "file": "frontend/src/app/layout/Shell.tsx"
+    },
+    {
+      "kind": "link",
+      "value": "/me",
+      "line": 261,
+      "file": "frontend/src/app/layout/Shell.tsx"
+    },
+    {
+      "kind": "link",
+      "value": "/organizer",
+      "line": 266,
+      "file": "frontend/src/app/layout/Shell.tsx"
+    },
+    {
+      "kind": "link",
+      "value": "/admin",
+      "line": 267,
+      "file": "frontend/src/app/layout/Shell.tsx"
+    },
+    {
+      "kind": "link",
+      "value": "/me?tab=notifications",
+      "line": 339,
+      "file": "frontend/src/app/layout/Shell.tsx"
+    },
+    {
+      "kind": "link",
+      "value": "#main",
+      "line": 391,
+      "file": "frontend/src/app/layout/Shell.tsx"
+    },
+    {
+      "kind": "link",
+      "value": "/auth/login",
+      "line": 412,
+      "file": "frontend/src/app/layout/Shell.tsx"
+    },
+    {
+      "kind": "link",
+      "value": "/auth/register",
+      "line": 413,
+      "file": "frontend/src/app/layout/Shell.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onClick dismiss",
+      "line": 157,
+      "file": "frontend/src/app/layout/Shell.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onClick dismiss",
+      "line": 163,
+      "file": "frontend/src/app/layout/Shell.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onOpenChange props.onOpenChange",
+      "line": 205,
+      "file": "frontend/src/app/layout/Shell.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onSubmit submit",
+      "line": 207,
+      "file": "frontend/src/app/layout/Shell.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onInput setEmail",
+      "line": 208,
+      "file": "frontend/src/app/layout/Shell.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onInput setPassword",
+      "line": 209,
+      "file": "frontend/src/app/layout/Shell.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onClick props.onOpenChange",
+      "line": 211,
+      "file": "frontend/src/app/layout/Shell.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onOpenChange open",
+      "line": 253,
+      "file": "frontend/src/app/layout/Shell.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onSelect nav",
+      "line": 262,
+      "file": "frontend/src/app/layout/Shell.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onSelect handleSwitch",
+      "line": 274,
+      "file": "frontend/src/app/layout/Shell.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onSelect setAddOpen",
+      "line": 287,
+      "file": "frontend/src/app/layout/Shell.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onSelect logout",
+      "line": 293,
+      "file": "frontend/src/app/layout/Shell.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onOpenChange setAddOpen",
+      "line": 298,
+      "file": "frontend/src/app/layout/Shell.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onAdded refreshAccounts",
+      "line": 298,
+      "file": "frontend/src/app/layout/Shell.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onSelect nav",
+      "line": 306,
+      "file": "frontend/src/app/layout/Shell.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onClick resend",
+      "line": 327,
+      "file": "frontend/src/app/layout/Shell.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onMouseEnter preloadRoute",
+      "line": 365,
+      "file": "frontend/src/app/layout/Shell.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onFocus preloadRoute",
+      "line": 365,
+      "file": "frontend/src/app/layout/Shell.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onMouseEnter preloadRoute",
+      "line": 401,
+      "file": "frontend/src/app/layout/Shell.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onFocus preloadRoute",
+      "line": 401,
+      "file": "frontend/src/app/layout/Shell.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onClick toggleTheme",
+      "line": 409,
+      "file": "frontend/src/app/layout/Shell.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onRetry reset",
+      "line": 429,
+      "file": "frontend/src/app/layout/Shell.tsx"
+    },
+    {
+      "kind": "id",
+      "value": "main",
+      "line": 427,
+      "file": "frontend/src/app/layout/Shell.tsx"
+    },
+    {
+      "kind": "file",
+      "value": "frontend/src/app/routes.tsx",
+      "file": "frontend/src/app/routes.tsx",
+      "line": 1
+    },
+    {
+      "kind": "file",
+      "value": "frontend/src/app/theme.ts",
+      "file": "frontend/src/app/theme.ts",
+      "line": 1
+    },
+    {
+      "kind": "file",
+      "value": "frontend/src/app/title.ts",
+      "file": "frontend/src/app/title.ts",
+      "line": 1
+    },
+    {
+      "kind": "file",
+      "value": "frontend/src/features/auth/AuthLayout.tsx",
+      "file": "frontend/src/features/auth/AuthLayout.tsx",
+      "line": 1
+    },
+    {
+      "kind": "file",
+      "value": "frontend/src/features/auth/PasswordStrength.tsx",
+      "file": "frontend/src/features/auth/PasswordStrength.tsx",
+      "line": 1
+    },
+    {
+      "kind": "file",
+      "value": "frontend/src/features/elevation-chart/ElevationChart.tsx",
+      "file": "frontend/src/features/elevation-chart/ElevationChart.tsx",
+      "line": 1
+    },
+    {
+      "kind": "handler",
+      "value": "onKeyDown onKey",
+      "line": 142,
+      "file": "frontend/src/features/elevation-chart/ElevationChart.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onClick clearSelection",
+      "line": 167,
+      "file": "frontend/src/features/elevation-chart/ElevationChart.tsx"
+    },
+    {
+      "kind": "file",
+      "value": "frontend/src/features/elevation-chart/geometry.ts",
+      "file": "frontend/src/features/elevation-chart/geometry.ts",
+      "line": 1
+    },
+    {
+      "kind": "file",
+      "value": "frontend/src/features/elevation-chart/grades.ts",
+      "file": "frontend/src/features/elevation-chart/grades.ts",
+      "line": 1
+    },
+    {
+      "kind": "file",
+      "value": "frontend/src/features/elevation-chart/stats.ts",
+      "file": "frontend/src/features/elevation-chart/stats.ts",
+      "line": 1
+    },
+    {
+      "kind": "file",
+      "value": "frontend/src/features/event-page/AnnouncementsList.tsx",
+      "file": "frontend/src/features/event-page/AnnouncementsList.tsx",
+      "line": 1
+    },
+    {
+      "kind": "id",
+      "value": "ann-h",
+      "line": 11,
+      "file": "frontend/src/features/event-page/AnnouncementsList.tsx"
+    },
+    {
+      "kind": "file",
+      "value": "frontend/src/features/event-page/ParticipantsTab.tsx",
+      "file": "frontend/src/features/event-page/ParticipantsTab.tsx",
+      "line": 1
+    },
+    {
+      "kind": "handler",
+      "value": "onChange setDistance",
+      "line": 27,
+      "file": "frontend/src/features/event-page/ParticipantsTab.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onRetry q.refetch",
+      "line": 29,
+      "file": "frontend/src/features/event-page/ParticipantsTab.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onClick q.fetchNextPage",
+      "line": 33,
+      "file": "frontend/src/features/event-page/ParticipantsTab.tsx"
+    },
+    {
+      "kind": "file",
+      "value": "frontend/src/features/event-page/RouteTab.tsx",
+      "file": "frontend/src/features/event-page/RouteTab.tsx",
+      "line": 1
+    },
+    {
+      "kind": "handler",
+      "value": "onToggle setSelId",
+      "line": 84,
+      "file": "frontend/src/features/event-page/RouteTab.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onClick downloadAuthFile",
+      "line": 92,
+      "file": "frontend/src/features/event-page/RouteTab.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onRetry route.refetch",
+      "line": 98,
+      "file": "frontend/src/features/event-page/RouteTab.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onChange setPane",
+      "line": 116,
+      "file": "frontend/src/features/event-page/RouteTab.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onTrackHover onTrackHover",
+      "line": 126,
+      "file": "frontend/src/features/event-page/RouteTab.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onHoverKm setChartKm",
+      "line": 131,
+      "file": "frontend/src/features/event-page/RouteTab.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onSelect setSegment",
+      "line": 131,
+      "file": "frontend/src/features/event-page/RouteTab.tsx"
+    },
+    {
+      "kind": "id",
+      "value": "pts-h",
+      "line": 141,
+      "file": "frontend/src/features/event-page/RouteTab.tsx"
+    },
+    {
+      "kind": "file",
+      "value": "frontend/src/features/event-page/SurfaceBar.tsx",
+      "file": "frontend/src/features/event-page/SurfaceBar.tsx",
+      "line": 1
+    },
+    {
+      "kind": "file",
+      "value": "frontend/src/features/event-page/WeatherPanel.tsx",
+      "file": "frontend/src/features/event-page/WeatherPanel.tsx",
+      "line": 1
+    },
+    {
+      "kind": "id",
+      "value": "weather-h",
+      "line": 26,
+      "file": "frontend/src/features/event-page/WeatherPanel.tsx"
+    },
+    {
+      "kind": "file",
+      "value": "frontend/src/features/event-page/api.ts",
+      "file": "frontend/src/features/event-page/api.ts",
+      "line": 1
+    },
+    {
+      "kind": "file",
+      "value": "frontend/src/features/events-board/EventCardView.tsx",
+      "file": "frontend/src/features/events-board/EventCardView.tsx",
+      "line": 1
+    },
+    {
+      "kind": "handler",
+      "value": "onMouseEnter props.onHover",
+      "line": 81,
+      "file": "frontend/src/features/events-board/EventCardView.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onMouseLeave props.onHover",
+      "line": 81,
+      "file": "frontend/src/features/events-board/EventCardView.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onFocusIn props.onHover",
+      "line": 81,
+      "file": "frontend/src/features/events-board/EventCardView.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onFocusOut props.onHover",
+      "line": 81,
+      "file": "frontend/src/features/events-board/EventCardView.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onClick props.onShowOnMap",
+      "line": 90,
+      "file": "frontend/src/features/events-board/EventCardView.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onClick toggleFav",
+      "line": 133,
+      "file": "frontend/src/features/events-board/EventCardView.tsx"
+    },
+    {
+      "kind": "file",
+      "value": "frontend/src/features/events-board/EventTimeline.tsx",
+      "file": "frontend/src/features/events-board/EventTimeline.tsx",
+      "line": 1
+    },
+    {
+      "kind": "handler",
+      "value": "onRetry query.refetch",
+      "line": 42,
+      "file": "frontend/src/features/events-board/EventTimeline.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onClick props.onReset",
+      "line": 46,
+      "file": "frontend/src/features/events-board/EventTimeline.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onHover props.onHover",
+      "line": 57,
+      "file": "frontend/src/features/events-board/EventTimeline.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onShowOnMap props.onShowOnMap",
+      "line": 58,
+      "file": "frontend/src/features/events-board/EventTimeline.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onClick query.fetchNextPage",
+      "line": 66,
+      "file": "frontend/src/features/events-board/EventTimeline.tsx"
+    },
+    {
+      "kind": "file",
+      "value": "frontend/src/features/events-board/FiltersPanel.tsx",
+      "file": "frontend/src/features/events-board/FiltersPanel.tsx",
+      "line": 1
+    },
+    {
+      "kind": "handler",
+      "value": "onInput onSearch",
+      "line": 54,
+      "file": "frontend/src/features/events-board/FiltersPanel.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onToggle patch",
+      "line": 60,
+      "file": "frontend/src/features/events-board/FiltersPanel.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onToggle patch",
+      "line": 61,
+      "file": "frontend/src/features/events-board/FiltersPanel.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onToggle patch",
+      "line": 64,
+      "file": "frontend/src/features/events-board/FiltersPanel.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onToggle patch",
+      "line": 67,
+      "file": "frontend/src/features/events-board/FiltersPanel.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onToggle patch",
+      "line": 69,
+      "file": "frontend/src/features/events-board/FiltersPanel.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onToggle patch",
+      "line": 70,
+      "file": "frontend/src/features/events-board/FiltersPanel.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onToggle patch",
+      "line": 72,
+      "file": "frontend/src/features/events-board/FiltersPanel.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onClick setOpen",
+      "line": 73,
+      "file": "frontend/src/features/events-board/FiltersPanel.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onClick reset",
+      "line": 76,
+      "file": "frontend/src/features/events-board/FiltersPanel.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onOpenChange setOpen",
+      "line": 79,
+      "file": "frontend/src/features/events-board/FiltersPanel.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onClick reset",
+      "line": 80,
+      "file": "frontend/src/features/events-board/FiltersPanel.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onClick setOpen",
+      "line": 80,
+      "file": "frontend/src/features/events-board/FiltersPanel.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onToggle patch",
+      "line": 83,
+      "file": "frontend/src/features/events-board/FiltersPanel.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onToggle patch",
+      "line": 87,
+      "file": "frontend/src/features/events-board/FiltersPanel.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onChange patch",
+      "line": 90,
+      "file": "frontend/src/features/events-board/FiltersPanel.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onChange patch",
+      "line": 91,
+      "file": "frontend/src/features/events-board/FiltersPanel.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onChange patch",
+      "line": 92,
+      "file": "frontend/src/features/events-board/FiltersPanel.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onChange patch",
+      "line": 93,
+      "file": "frontend/src/features/events-board/FiltersPanel.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onChange patch",
+      "line": 95,
+      "file": "frontend/src/features/events-board/FiltersPanel.tsx"
+    },
+    {
+      "kind": "file",
+      "value": "frontend/src/features/events-board/api.ts",
+      "file": "frontend/src/features/events-board/api.ts",
+      "line": 1
+    },
+    {
+      "kind": "file",
+      "value": "frontend/src/features/events-board/filters.ts",
+      "file": "frontend/src/features/events-board/filters.ts",
+      "line": 1
+    },
+    {
+      "kind": "file",
+      "value": "frontend/src/features/map/MapController.ts",
+      "file": "frontend/src/features/map/MapController.ts",
+      "line": 1
+    },
+    {
+      "kind": "file",
+      "value": "frontend/src/features/map/MapView.tsx",
+      "file": "frontend/src/features/map/MapView.tsx",
+      "line": 1
+    },
+    {
+      "kind": "file",
+      "value": "frontend/src/features/map/api.ts",
+      "file": "frontend/src/features/map/api.ts",
+      "line": 1
+    },
+    {
+      "kind": "file",
+      "value": "frontend/src/features/map/layers.ts",
+      "file": "frontend/src/features/map/layers.ts",
+      "line": 1
+    },
+    {
+      "kind": "file",
+      "value": "frontend/src/features/map/maplibre-loader.ts",
+      "file": "frontend/src/features/map/maplibre-loader.ts",
+      "line": 1
+    },
+    {
+      "kind": "file",
+      "value": "frontend/src/features/organizer/DateTimeField.tsx",
+      "file": "frontend/src/features/organizer/DateTimeField.tsx",
+      "line": 1
+    },
+    {
+      "kind": "handler",
+      "value": "onToggle onLightDismiss",
+      "line": 145,
+      "file": "frontend/src/features/organizer/DateTimeField.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onKeyDown if",
+      "line": 146,
+      "file": "frontend/src/features/organizer/DateTimeField.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onClick props.onClose",
+      "line": 151,
+      "file": "frontend/src/features/organizer/DateTimeField.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onClick shift",
+      "line": 158,
+      "file": "frontend/src/features/organizer/DateTimeField.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onClick shift",
+      "line": 161,
+      "file": "frontend/src/features/organizer/DateTimeField.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onClick shift",
+      "line": 165,
+      "file": "frontend/src/features/organizer/DateTimeField.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onClick shift",
+      "line": 168,
+      "file": "frontend/src/features/organizer/DateTimeField.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onKeyDown onKey",
+      "line": 173,
+      "file": "frontend/src/features/organizer/DateTimeField.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onClick choose",
+      "line": 181,
+      "file": "frontend/src/features/organizer/DateTimeField.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onDblClick withTime",
+      "line": 181,
+      "file": "frontend/src/features/organizer/DateTimeField.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onClick quick",
+      "line": 189,
+      "file": "frontend/src/features/organizer/DateTimeField.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onInput setTime",
+      "line": 202,
+      "file": "frontend/src/features/organizer/DateTimeField.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onBlur setTime",
+      "line": 203,
+      "file": "frontend/src/features/organizer/DateTimeField.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onClick setHourOnly",
+      "line": 210,
+      "file": "frontend/src/features/organizer/DateTimeField.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onClick setMinuteOnly",
+      "line": 221,
+      "file": "frontend/src/features/organizer/DateTimeField.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onClick props.onClose",
+      "line": 234,
+      "file": "frontend/src/features/organizer/DateTimeField.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onClick apply",
+      "line": 235,
+      "file": "frontend/src/features/organizer/DateTimeField.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onInput const",
+      "line": 285,
+      "file": "frontend/src/features/organizer/DateTimeField.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onFocus e.currentTarget.select",
+      "line": 286,
+      "file": "frontend/src/features/organizer/DateTimeField.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onClick setOpen",
+      "line": 289,
+      "file": "frontend/src/features/organizer/DateTimeField.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onPick props.onChange",
+      "line": 298,
+      "file": "frontend/src/features/organizer/DateTimeField.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onClose setOpen",
+      "line": 298,
+      "file": "frontend/src/features/organizer/DateTimeField.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onInput props.onChange",
+      "line": 337,
+      "file": "frontend/src/features/organizer/DateTimeField.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onFocus setListOpen",
+      "line": 338,
+      "file": "frontend/src/features/organizer/DateTimeField.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onBlur setListOpen",
+      "line": 339,
+      "file": "frontend/src/features/organizer/DateTimeField.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onKeyDown if",
+      "line": 340,
+      "file": "frontend/src/features/organizer/DateTimeField.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onMouseDown e.preventDefault",
+      "line": 344,
+      "file": "frontend/src/features/organizer/DateTimeField.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onClick setListOpen",
+      "line": 344,
+      "file": "frontend/src/features/organizer/DateTimeField.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onMouseDown e.preventDefault",
+      "line": 354,
+      "file": "frontend/src/features/organizer/DateTimeField.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onClick props.onChange",
+      "line": 354,
+      "file": "frontend/src/features/organizer/DateTimeField.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onChange props.onDate",
+      "line": 397,
+      "file": "frontend/src/features/organizer/DateTimeField.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onChange props.onTime",
+      "line": 398,
+      "file": "frontend/src/features/organizer/DateTimeField.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onClick setOpen",
+      "line": 402,
+      "file": "frontend/src/features/organizer/DateTimeField.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onPick props.onDate",
+      "line": 415,
+      "file": "frontend/src/features/organizer/DateTimeField.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onClose setOpen",
+      "line": 415,
+      "file": "frontend/src/features/organizer/DateTimeField.tsx"
+    },
+    {
+      "kind": "id",
+      "value": "date-picker-title",
+      "line": 150,
+      "file": "frontend/src/features/organizer/DateTimeField.tsx"
+    },
+    {
+      "kind": "id",
+      "value": "date-picker-time",
+      "line": 200,
+      "file": "frontend/src/features/organizer/DateTimeField.tsx"
+    },
+    {
+      "kind": "file",
+      "value": "frontend/src/features/organizer/event-form.ts",
+      "file": "frontend/src/features/organizer/event-form.ts",
+      "line": 1
+    },
+    {
+      "kind": "file",
+      "value": "frontend/src/features/profile/FavoritesTab.tsx",
+      "file": "frontend/src/features/profile/FavoritesTab.tsx",
+      "line": 1
+    },
+    {
+      "kind": "link",
+      "value": "/",
+      "line": 13,
+      "file": "frontend/src/features/profile/FavoritesTab.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onRetry q.refetch",
+      "line": 11,
+      "file": "frontend/src/features/profile/FavoritesTab.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onClick q.fetchNextPage",
+      "line": 15,
+      "file": "frontend/src/features/profile/FavoritesTab.tsx"
+    },
+    {
+      "kind": "file",
+      "value": "frontend/src/features/profile/NotificationsTab.tsx",
+      "file": "frontend/src/features/profile/NotificationsTab.tsx",
+      "line": 1
+    },
+    {
+      "kind": "handler",
+      "value": "onClick markAllRead",
+      "line": 36,
+      "file": "frontend/src/features/profile/NotificationsTab.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onRetry inbox.refetch",
+      "line": 39,
+      "file": "frontend/src/features/profile/NotificationsTab.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onClick vk.unlink.mutate",
+      "line": 56,
+      "file": "frontend/src/features/profile/NotificationsTab.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onClick vk.code.mutate",
+      "line": 59,
+      "file": "frontend/src/features/profile/NotificationsTab.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onClick copy",
+      "line": 63,
+      "file": "frontend/src/features/profile/NotificationsTab.tsx"
+    },
+    {
+      "kind": "id",
+      "value": "inbox-h",
+      "line": 34,
+      "file": "frontend/src/features/profile/NotificationsTab.tsx"
+    },
+    {
+      "kind": "file",
+      "value": "frontend/src/features/profile/OrganizerApplyCard.tsx",
+      "file": "frontend/src/features/profile/OrganizerApplyCard.tsx",
+      "line": 1
+    },
+    {
+      "kind": "handler",
+      "value": "onClick setOpen",
+      "line": 37,
+      "file": "frontend/src/features/profile/OrganizerApplyCard.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onOpenChange setOpen",
+      "line": 39,
+      "file": "frontend/src/features/profile/OrganizerApplyCard.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onSubmit submit",
+      "line": 40,
+      "file": "frontend/src/features/profile/OrganizerApplyCard.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onInput setText",
+      "line": 41,
+      "file": "frontend/src/features/profile/OrganizerApplyCard.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onClick setOpen",
+      "line": 42,
+      "file": "frontend/src/features/profile/OrganizerApplyCard.tsx"
+    },
+    {
+      "kind": "file",
+      "value": "frontend/src/features/profile/ProfileTab.tsx",
+      "file": "frontend/src/features/profile/ProfileTab.tsx",
+      "line": 1
+    },
+    {
+      "kind": "handler",
+      "value": "onSubmit submit",
+      "line": 42,
+      "file": "frontend/src/features/profile/ProfileTab.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onInput form.set",
+      "line": 44,
+      "file": "frontend/src/features/profile/ProfileTab.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onInput form.set",
+      "line": 45,
+      "file": "frontend/src/features/profile/ProfileTab.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onInput form.set",
+      "line": 47,
+      "file": "frontend/src/features/profile/ProfileTab.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onInput form.set",
+      "line": 49,
+      "file": "frontend/src/features/profile/ProfileTab.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onInput form.set",
+      "line": 50,
+      "file": "frontend/src/features/profile/ProfileTab.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onChange form.set",
+      "line": 51,
+      "file": "frontend/src/features/profile/ProfileTab.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onInput undefined",
+      "line": 53,
+      "file": "frontend/src/features/profile/ProfileTab.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onChange save.mutate",
+      "line": 62,
+      "file": "frontend/src/features/profile/ProfileTab.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onReject setAvatarError",
+      "line": 69,
+      "file": "frontend/src/features/profile/ProfileTab.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onFile setAvatarError",
+      "line": 69,
+      "file": "frontend/src/features/profile/ProfileTab.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onClick avatar.mutate",
+      "line": 70,
+      "file": "frontend/src/features/profile/ProfileTab.tsx"
+    },
+    {
+      "kind": "file",
+      "value": "frontend/src/features/profile/RegistrationsTab.tsx",
+      "file": "frontend/src/features/profile/RegistrationsTab.tsx",
+      "line": 1
+    },
+    {
+      "kind": "link",
+      "value": "/",
+      "line": 48,
+      "file": "frontend/src/features/profile/RegistrationsTab.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onToggle setStatus",
+      "line": 45,
+      "file": "frontend/src/features/profile/RegistrationsTab.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onRetry q.refetch",
+      "line": 46,
+      "file": "frontend/src/features/profile/RegistrationsTab.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onClick setToCancel",
+      "line": 58,
+      "file": "frontend/src/features/profile/RegistrationsTab.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onClick q.fetchNextPage",
+      "line": 63,
+      "file": "frontend/src/features/profile/RegistrationsTab.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onOpenChange o",
+      "line": 67,
+      "file": "frontend/src/features/profile/RegistrationsTab.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onConfirm cancel",
+      "line": 67,
+      "file": "frontend/src/features/profile/RegistrationsTab.tsx"
+    },
+    {
+      "kind": "file",
+      "value": "frontend/src/features/profile/SecurityTab.tsx",
+      "file": "frontend/src/features/profile/SecurityTab.tsx",
+      "line": 1
+    },
+    {
+      "kind": "handler",
+      "value": "onSubmit changePassword",
+      "line": 60,
+      "file": "frontend/src/features/profile/SecurityTab.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onInput form.set",
+      "line": 61,
+      "file": "frontend/src/features/profile/SecurityTab.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onInput form.set",
+      "line": 62,
+      "file": "frontend/src/features/profile/SecurityTab.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onInput form.set",
+      "line": 63,
+      "file": "frontend/src/features/profile/SecurityTab.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onClick logoutAll",
+      "line": 69,
+      "file": "frontend/src/features/profile/SecurityTab.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onClick setDelOpen",
+      "line": 72,
+      "file": "frontend/src/features/profile/SecurityTab.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onOpenChange setDelOpen",
+      "line": 74,
+      "file": "frontend/src/features/profile/SecurityTab.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onSubmit deleteAccount",
+      "line": 75,
+      "file": "frontend/src/features/profile/SecurityTab.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onInput del.set",
+      "line": 77,
+      "file": "frontend/src/features/profile/SecurityTab.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onChange del.set",
+      "line": 78,
+      "file": "frontend/src/features/profile/SecurityTab.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onClick setDelOpen",
+      "line": 79,
+      "file": "frontend/src/features/profile/SecurityTab.tsx"
+    },
+    {
+      "kind": "file",
+      "value": "frontend/src/features/profile/StatsTab.tsx",
+      "file": "frontend/src/features/profile/StatsTab.tsx",
+      "line": 1
+    },
+    {
+      "kind": "handler",
+      "value": "onToggle setYear",
+      "line": 24,
+      "file": "frontend/src/features/profile/StatsTab.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onToggle setYear",
+      "line": 25,
+      "file": "frontend/src/features/profile/StatsTab.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onRetry q.refetch",
+      "line": 27,
+      "file": "frontend/src/features/profile/StatsTab.tsx"
+    },
+    {
+      "kind": "file",
+      "value": "frontend/src/features/profile/api.ts",
+      "file": "frontend/src/features/profile/api.ts",
+      "line": 1
+    },
+    {
+      "kind": "file",
+      "value": "frontend/src/features/registration/RegistrationCard.tsx",
+      "file": "frontend/src/features/registration/RegistrationCard.tsx",
+      "line": 1
+    },
+    {
+      "kind": "link",
+      "value": "/auth/register",
+      "line": 113,
+      "file": "frontend/src/features/registration/RegistrationCard.tsx"
+    },
+    {
+      "kind": "field",
+      "value": "distance",
+      "line": 129,
+      "file": "frontend/src/features/registration/RegistrationCard.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onClick setConfirmCancel",
+      "line": 88,
+      "file": "frontend/src/features/registration/RegistrationCard.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onOpenChange setConfirmCancel",
+      "line": 90,
+      "file": "frontend/src/features/registration/RegistrationCard.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onConfirm cancel.mutate",
+      "line": 92,
+      "file": "frontend/src/features/registration/RegistrationCard.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onClick resend",
+      "line": 117,
+      "file": "frontend/src/features/registration/RegistrationCard.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onSubmit submit",
+      "line": 120,
+      "file": "frontend/src/features/registration/RegistrationCard.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onChange setDistanceId",
+      "line": 129,
+      "file": "frontend/src/features/registration/RegistrationCard.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onInput setNote",
+      "line": 140,
+      "file": "frontend/src/features/registration/RegistrationCard.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onChange setWaiver",
+      "line": 141,
+      "file": "frontend/src/features/registration/RegistrationCard.tsx"
+    },
+    {
+      "kind": "id",
+      "value": "reg-h",
+      "line": 74,
+      "file": "frontend/src/features/registration/RegistrationCard.tsx"
+    },
+    {
+      "kind": "file",
+      "value": "frontend/src/features/registration/state.ts",
+      "file": "frontend/src/features/registration/state.ts",
+      "line": 1
+    },
+    {
+      "kind": "file",
+      "value": "frontend/src/features/results/ResultsTab.tsx",
+      "file": "frontend/src/features/results/ResultsTab.tsx",
+      "line": 1
+    },
+    {
+      "kind": "handler",
+      "value": "onToggle setDistanceId",
+      "line": 56,
+      "file": "frontend/src/features/results/ResultsTab.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onToggle setDistanceId",
+      "line": 57,
+      "file": "frontend/src/features/results/ResultsTab.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onInput onText",
+      "line": 60,
+      "file": "frontend/src/features/results/ResultsTab.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onRetry res.refetch",
+      "line": 61,
+      "file": "frontend/src/features/results/ResultsTab.tsx"
+    },
+    {
+      "kind": "file",
+      "value": "frontend/src/features/results/format.ts",
+      "file": "frontend/src/features/results/format.ts",
+      "line": 1
+    },
+    {
+      "kind": "file",
+      "value": "frontend/src/features/route-editor/history.ts",
+      "file": "frontend/src/features/route-editor/history.ts",
+      "line": 1
+    },
+    {
+      "kind": "file",
+      "value": "frontend/src/features/route-editor/latest-runner.ts",
+      "file": "frontend/src/features/route-editor/latest-runner.ts",
+      "line": 1
+    },
+    {
+      "kind": "file",
+      "value": "frontend/src/features/route-editor/model.ts",
+      "file": "frontend/src/features/route-editor/model.ts",
+      "line": 1
+    },
+    {
+      "kind": "file",
+      "value": "frontend/src/index.tsx",
+      "file": "frontend/src/index.tsx",
+      "line": 1
+    },
+    {
+      "kind": "file",
+      "value": "frontend/src/pages/AdminPage.tsx",
+      "file": "frontend/src/pages/AdminPage.tsx",
+      "line": 1
+    },
+    {
+      "kind": "handler",
+      "value": "onChange patchUser",
+      "line": 99,
+      "file": "frontend/src/pages/AdminPage.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onClick patchUser",
+      "line": 105,
+      "file": "frontend/src/pages/AdminPage.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onChange setSp",
+      "line": 155,
+      "file": "frontend/src/pages/AdminPage.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onRetry eventsQ.refetch",
+      "line": 164,
+      "file": "frontend/src/pages/AdminPage.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onClick approveEvent",
+      "line": 175,
+      "file": "frontend/src/pages/AdminPage.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onClick setRejectTarget",
+      "line": 176,
+      "file": "frontend/src/pages/AdminPage.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onRetry appsQ.refetch",
+      "line": 186,
+      "file": "frontend/src/pages/AdminPage.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onClick approveApp",
+      "line": 199,
+      "file": "frontend/src/pages/AdminPage.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onClick setRejectTarget",
+      "line": 200,
+      "file": "frontend/src/pages/AdminPage.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onInput setUserSearch",
+      "line": 213,
+      "file": "frontend/src/pages/AdminPage.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onClick setCreateOpen",
+      "line": 214,
+      "file": "frontend/src/pages/AdminPage.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onInput setAuditAction",
+      "line": 223,
+      "file": "frontend/src/pages/AdminPage.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onOpenChange setCreateOpen",
+      "line": 232,
+      "file": "frontend/src/pages/AdminPage.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onSubmit createUser",
+      "line": 234,
+      "file": "frontend/src/pages/AdminPage.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onChange setCRole",
+      "line": 235,
+      "file": "frontend/src/pages/AdminPage.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onInput setCEmail",
+      "line": 237,
+      "file": "frontend/src/pages/AdminPage.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onInput setCPass",
+      "line": 238,
+      "file": "frontend/src/pages/AdminPage.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onInput setCLast",
+      "line": 240,
+      "file": "frontend/src/pages/AdminPage.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onInput setCFirst",
+      "line": 241,
+      "file": "frontend/src/pages/AdminPage.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onInput setCCity",
+      "line": 243,
+      "file": "frontend/src/pages/AdminPage.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onClick setCreateOpen",
+      "line": 245,
+      "file": "frontend/src/pages/AdminPage.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onOpenChange o",
+      "line": 251,
+      "file": "frontend/src/pages/AdminPage.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onSubmit confirmReject",
+      "line": 252,
+      "file": "frontend/src/pages/AdminPage.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onInput setReason",
+      "line": 253,
+      "file": "frontend/src/pages/AdminPage.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onClick setRejectTarget",
+      "line": 255,
+      "file": "frontend/src/pages/AdminPage.tsx"
+    },
+    {
+      "kind": "file",
+      "value": "frontend/src/pages/ArchivePage.tsx",
+      "file": "frontend/src/pages/ArchivePage.tsx",
+      "line": 1
+    },
+    {
+      "kind": "link",
+      "value": "/",
+      "line": 19,
+      "file": "frontend/src/pages/ArchivePage.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onChange setFilters",
+      "line": 24,
+      "file": "frontend/src/pages/ArchivePage.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onReset setFilters",
+      "line": 25,
+      "file": "frontend/src/pages/ArchivePage.tsx"
+    },
+    {
+      "kind": "file",
+      "value": "frontend/src/pages/EventPage.tsx",
+      "file": "frontend/src/pages/EventPage.tsx",
+      "line": 1
+    },
+    {
+      "kind": "link",
+      "value": "/",
+      "line": 69,
+      "file": "frontend/src/pages/EventPage.tsx"
+    },
+    {
+      "kind": "link",
+      "value": "/",
+      "line": 93,
+      "file": "frontend/src/pages/EventPage.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onRetry q.refetch",
+      "line": 71,
+      "file": "frontend/src/pages/EventPage.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onClick toggleFav",
+      "line": 102,
+      "file": "frontend/src/pages/EventPage.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onClick share",
+      "line": 103,
+      "file": "frontend/src/pages/EventPage.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onChange setSp",
+      "line": 112,
+      "file": "frontend/src/pages/EventPage.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onClick setSp",
+      "line": 131,
+      "file": "frontend/src/pages/EventPage.tsx"
+    },
+    {
+      "kind": "id",
+      "value": "dist-h",
+      "line": 121,
+      "file": "frontend/src/pages/EventPage.tsx"
+    },
+    {
+      "kind": "file",
+      "value": "frontend/src/pages/HomePage.tsx",
+      "file": "frontend/src/pages/HomePage.tsx",
+      "line": 1
+    },
+    {
+      "kind": "handler",
+      "value": "onChange setFilters",
+      "line": 61,
+      "file": "frontend/src/pages/HomePage.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onChange setView",
+      "line": 64,
+      "file": "frontend/src/pages/HomePage.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onHover setHighlight",
+      "line": 68,
+      "file": "frontend/src/pages/HomePage.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onReveal revealCard",
+      "line": 68,
+      "file": "frontend/src/pages/HomePage.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onShowOnMap showOnMap",
+      "line": 68,
+      "file": "frontend/src/pages/HomePage.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onReset setFilters",
+      "line": 69,
+      "file": "frontend/src/pages/HomePage.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onSelect revealCard",
+      "line": 75,
+      "file": "frontend/src/pages/HomePage.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onHover setHighlight",
+      "line": 75,
+      "file": "frontend/src/pages/HomePage.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onViewport setBbox",
+      "line": 76,
+      "file": "frontend/src/pages/HomePage.tsx"
+    },
+    {
+      "kind": "file",
+      "value": "frontend/src/pages/MePage.tsx",
+      "file": "frontend/src/pages/MePage.tsx",
+      "line": 1
+    },
+    {
+      "kind": "link",
+      "value": "/organizer",
+      "line": 31,
+      "file": "frontend/src/pages/MePage.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onChange setSp",
+      "line": 34,
+      "file": "frontend/src/pages/MePage.tsx"
+    },
+    {
+      "kind": "file",
+      "value": "frontend/src/pages/NotFoundPage.tsx",
+      "file": "frontend/src/pages/NotFoundPage.tsx",
+      "line": 1
+    },
+    {
+      "kind": "link",
+      "value": "/",
+      "line": 10,
+      "file": "frontend/src/pages/NotFoundPage.tsx"
+    },
+    {
+      "kind": "file",
+      "value": "frontend/src/pages/OrganizerEventPage.tsx",
+      "file": "frontend/src/pages/OrganizerEventPage.tsx",
+      "line": 1
+    },
+    {
+      "kind": "handler",
+      "value": "onBlur const",
+      "line": 365,
+      "file": "frontend/src/pages/OrganizerEventPage.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onClick patchReg",
+      "line": 370,
+      "file": "frontend/src/pages/OrganizerEventPage.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onClick patchReg",
+      "line": 371,
+      "file": "frontend/src/pages/OrganizerEventPage.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onRetry evQuery.refetch",
+      "line": 383,
+      "file": "frontend/src/pages/OrganizerEventPage.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onClick submitForReview",
+      "line": 402,
+      "file": "frontend/src/pages/OrganizerEventPage.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onClick setCancelOpen",
+      "line": 403,
+      "file": "frontend/src/pages/OrganizerEventPage.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onChange setSp",
+      "line": 409,
+      "file": "frontend/src/pages/OrganizerEventPage.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onSubmit saveBasic",
+      "line": 422,
+      "file": "frontend/src/pages/OrganizerEventPage.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onClick focusById",
+      "line": 429,
+      "file": "frontend/src/pages/OrganizerEventPage.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onInput setTitle",
+      "line": 436,
+      "file": "frontend/src/pages/OrganizerEventPage.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onInput setSummary",
+      "line": 440,
+      "file": "frontend/src/pages/OrganizerEventPage.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onChange setDiscId",
+      "line": 444,
+      "file": "frontend/src/pages/OrganizerEventPage.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onChange setFmtId",
+      "line": 445,
+      "file": "frontend/src/pages/OrganizerEventPage.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onChange setRegMode",
+      "line": 446,
+      "file": "frontend/src/pages/OrganizerEventPage.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onDate pickDate",
+      "line": 453,
+      "file": "frontend/src/pages/OrganizerEventPage.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onTime pickTime",
+      "line": 453,
+      "file": "frontend/src/pages/OrganizerEventPage.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onDate pickDate",
+      "line": 458,
+      "file": "frontend/src/pages/OrganizerEventPage.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onTime pickTime",
+      "line": 458,
+      "file": "frontend/src/pages/OrganizerEventPage.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onDate pickDate",
+      "line": 463,
+      "file": "frontend/src/pages/OrganizerEventPage.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onTime pickTime",
+      "line": 463,
+      "file": "frontend/src/pages/OrganizerEventPage.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onDate pickDate",
+      "line": 468,
+      "file": "frontend/src/pages/OrganizerEventPage.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onTime pickTime",
+      "line": 468,
+      "file": "frontend/src/pages/OrganizerEventPage.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onInput setLat",
+      "line": 477,
+      "file": "frontend/src/pages/OrganizerEventPage.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onInput setLon",
+      "line": 478,
+      "file": "frontend/src/pages/OrganizerEventPage.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onInput setSpName",
+      "line": 483,
+      "file": "frontend/src/pages/OrganizerEventPage.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onInput setSpAddr",
+      "line": 484,
+      "file": "frontend/src/pages/OrganizerEventPage.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onInput setExtUrl",
+      "line": 489,
+      "file": "frontend/src/pages/OrganizerEventPage.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onInput setFeeNote",
+      "line": 490,
+      "file": "frontend/src/pages/OrganizerEventPage.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onChange setWaitlist",
+      "line": 492,
+      "file": "frontend/src/pages/OrganizerEventPage.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onInput setDescMd",
+      "line": 494,
+      "file": "frontend/src/pages/OrganizerEventPage.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onFile uploadCover",
+      "line": 508,
+      "file": "frontend/src/pages/OrganizerEventPage.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onInput setDists",
+      "line": 518,
+      "file": "frontend/src/pages/OrganizerEventPage.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onChange setDists",
+      "line": 519,
+      "file": "frontend/src/pages/OrganizerEventPage.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onInput setDists",
+      "line": 520,
+      "file": "frontend/src/pages/OrganizerEventPage.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onInput setDists",
+      "line": 522,
+      "file": "frontend/src/pages/OrganizerEventPage.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onClick setDists",
+      "line": 523,
+      "file": "frontend/src/pages/OrganizerEventPage.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onClick setDists",
+      "line": 529,
+      "file": "frontend/src/pages/OrganizerEventPage.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onClick saveDists",
+      "line": 530,
+      "file": "frontend/src/pages/OrganizerEventPage.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onToggle setRegStatus",
+      "line": 538,
+      "file": "frontend/src/pages/OrganizerEventPage.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onToggle setRegStatus",
+      "line": 539,
+      "file": "frontend/src/pages/OrganizerEventPage.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onToggle setRegStatus",
+      "line": 540,
+      "file": "frontend/src/pages/OrganizerEventPage.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onToggle setRegStatus",
+      "line": 541,
+      "file": "frontend/src/pages/OrganizerEventPage.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onClick downloadAuthFile",
+      "line": 544,
+      "file": "frontend/src/pages/OrganizerEventPage.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onFile uploadResultsCsv",
+      "line": 557,
+      "file": "frontend/src/pages/OrganizerEventPage.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onClick resetResults",
+      "line": 559,
+      "file": "frontend/src/pages/OrganizerEventPage.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onChange setMarkDns",
+      "line": 580,
+      "file": "frontend/src/pages/OrganizerEventPage.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onClick commitResults",
+      "line": 582,
+      "file": "frontend/src/pages/OrganizerEventPage.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onClick commitResults",
+      "line": 583,
+      "file": "frontend/src/pages/OrganizerEventPage.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onSubmit postAnn",
+      "line": 594,
+      "file": "frontend/src/pages/OrganizerEventPage.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onInput setAnnTitle",
+      "line": 595,
+      "file": "frontend/src/pages/OrganizerEventPage.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onInput setAnnBody",
+      "line": 596,
+      "file": "frontend/src/pages/OrganizerEventPage.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onChange setAnnPinned",
+      "line": 597,
+      "file": "frontend/src/pages/OrganizerEventPage.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onSubmit addCollab",
+      "line": 603,
+      "file": "frontend/src/pages/OrganizerEventPage.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onInput setCollabEmail",
+      "line": 604,
+      "file": "frontend/src/pages/OrganizerEventPage.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onChange setCollabRole",
+      "line": 605,
+      "file": "frontend/src/pages/OrganizerEventPage.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onOpenChange setCancelOpen",
+      "line": 626,
+      "file": "frontend/src/pages/OrganizerEventPage.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onClick setCancelOpen",
+      "line": 627,
+      "file": "frontend/src/pages/OrganizerEventPage.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onClick cancelEvent",
+      "line": 627,
+      "file": "frontend/src/pages/OrganizerEventPage.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onInput setCancelReason",
+      "line": 628,
+      "file": "frontend/src/pages/OrganizerEventPage.tsx"
+    },
+    {
+      "kind": "id",
+      "value": "event-form-errors",
+      "line": 425,
+      "file": "frontend/src/pages/OrganizerEventPage.tsx"
+    },
+    {
+      "kind": "id",
+      "value": "event-field-start_date",
+      "line": 451,
+      "file": "frontend/src/pages/OrganizerEventPage.tsx"
+    },
+    {
+      "kind": "id",
+      "value": "event-field-end_date",
+      "line": 456,
+      "file": "frontend/src/pages/OrganizerEventPage.tsx"
+    },
+    {
+      "kind": "id",
+      "value": "event-field-reg_opens",
+      "line": 461,
+      "file": "frontend/src/pages/OrganizerEventPage.tsx"
+    },
+    {
+      "kind": "id",
+      "value": "event-field-reg_deadline",
+      "line": 466,
+      "file": "frontend/src/pages/OrganizerEventPage.tsx"
+    },
+    {
+      "kind": "id",
+      "value": "event-field-start_point",
+      "line": 474,
+      "file": "frontend/src/pages/OrganizerEventPage.tsx"
+    },
+    {
+      "kind": "id",
+      "value": "event-field-description",
+      "line": 493,
+      "file": "frontend/src/pages/OrganizerEventPage.tsx"
+    },
+    {
+      "kind": "file",
+      "value": "frontend/src/pages/OrganizerPage.tsx",
+      "file": "frontend/src/pages/OrganizerPage.tsx",
+      "line": 1
+    },
+    {
+      "kind": "link",
+      "value": "/organizer/events/new",
+      "line": 45,
+      "file": "frontend/src/pages/OrganizerPage.tsx"
+    },
+    {
+      "kind": "link",
+      "value": "/organizer/events/new",
+      "line": 56,
+      "file": "frontend/src/pages/OrganizerPage.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onToggle setStatus",
+      "line": 49,
+      "file": "frontend/src/pages/OrganizerPage.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onRetry q.refetch",
+      "line": 52,
+      "file": "frontend/src/pages/OrganizerPage.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onClick q.fetchNextPage",
+      "line": 90,
+      "file": "frontend/src/pages/OrganizerPage.tsx"
+    },
+    {
+      "kind": "file",
+      "value": "frontend/src/pages/RouteEditorPage.tsx",
+      "file": "frontend/src/pages/RouteEditorPage.tsx",
+      "line": 1
+    },
+    {
+      "kind": "handler",
+      "value": "onInput setState",
+      "line": 230,
+      "file": "frontend/src/pages/RouteEditorPage.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onChange commitState",
+      "line": 232,
+      "file": "frontend/src/pages/RouteEditorPage.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onChange setValhallaDown",
+      "line": 235,
+      "file": "frontend/src/pages/RouteEditorPage.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onClick undo",
+      "line": 236,
+      "file": "frontend/src/pages/RouteEditorPage.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onClick redo",
+      "line": 237,
+      "file": "frontend/src/pages/RouteEditorPage.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onClick save",
+      "line": 238,
+      "file": "frontend/src/pages/RouteEditorPage.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onToggle setTool",
+      "line": 248,
+      "file": "frontend/src/pages/RouteEditorPage.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onToggle setTool",
+      "line": 250,
+      "file": "frontend/src/pages/RouteEditorPage.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onClick commitState",
+      "line": 259,
+      "file": "frontend/src/pages/RouteEditorPage.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onClick commitState",
+      "line": 260,
+      "file": "frontend/src/pages/RouteEditorPage.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onClick computeAcp",
+      "line": 261,
+      "file": "frontend/src/pages/RouteEditorPage.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onClick commitState",
+      "line": 270,
+      "file": "frontend/src/pages/RouteEditorPage.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onClick commitState",
+      "line": 282,
+      "file": "frontend/src/pages/RouteEditorPage.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onFile uploadGpx",
+      "line": 298,
+      "file": "frontend/src/pages/RouteEditorPage.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onClick setSavedBanner",
+      "line": 320,
+      "file": "frontend/src/pages/RouteEditorPage.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onClick downloadAuthFile",
+      "line": 324,
+      "file": "frontend/src/pages/RouteEditorPage.tsx"
+    },
+    {
+      "kind": "file",
+      "value": "frontend/src/pages/auth/ForgotPasswordPage.tsx",
+      "file": "frontend/src/pages/auth/ForgotPasswordPage.tsx",
+      "line": 1
+    },
+    {
+      "kind": "link",
+      "value": "/auth/login",
+      "line": 34,
+      "file": "frontend/src/pages/auth/ForgotPasswordPage.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onSubmit submit",
+      "line": 36,
+      "file": "frontend/src/pages/auth/ForgotPasswordPage.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onInput form.set",
+      "line": 37,
+      "file": "frontend/src/pages/auth/ForgotPasswordPage.tsx"
+    },
+    {
+      "kind": "file",
+      "value": "frontend/src/pages/auth/LoginPage.tsx",
+      "file": "frontend/src/pages/auth/LoginPage.tsx",
+      "line": 1
+    },
+    {
+      "kind": "link",
+      "value": "/auth/register",
+      "line": 45,
+      "file": "frontend/src/pages/auth/LoginPage.tsx"
+    },
+    {
+      "kind": "link",
+      "value": "/auth/forgot-password",
+      "line": 50,
+      "file": "frontend/src/pages/auth/LoginPage.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onSubmit submit",
+      "line": 46,
+      "file": "frontend/src/pages/auth/LoginPage.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onInput form.set",
+      "line": 47,
+      "file": "frontend/src/pages/auth/LoginPage.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onInput form.set",
+      "line": 48,
+      "file": "frontend/src/pages/auth/LoginPage.tsx"
+    },
+    {
+      "kind": "file",
+      "value": "frontend/src/pages/auth/RegisterPage.tsx",
+      "file": "frontend/src/pages/auth/RegisterPage.tsx",
+      "line": 1
+    },
+    {
+      "kind": "link",
+      "value": "/auth/login",
+      "line": 65,
+      "file": "frontend/src/pages/auth/RegisterPage.tsx"
+    },
+    {
+      "kind": "link",
+      "value": "/me",
+      "line": 55,
+      "file": "frontend/src/pages/auth/RegisterPage.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onSubmit submit",
+      "line": 66,
+      "file": "frontend/src/pages/auth/RegisterPage.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onInput form.set",
+      "line": 68,
+      "file": "frontend/src/pages/auth/RegisterPage.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onInput form.set",
+      "line": 69,
+      "file": "frontend/src/pages/auth/RegisterPage.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onInput form.set",
+      "line": 71,
+      "file": "frontend/src/pages/auth/RegisterPage.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onInput form.set",
+      "line": 72,
+      "file": "frontend/src/pages/auth/RegisterPage.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onInput form.set",
+      "line": 74,
+      "file": "frontend/src/pages/auth/RegisterPage.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onInput form.set",
+      "line": 78,
+      "file": "frontend/src/pages/auth/RegisterPage.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onInput form.set",
+      "line": 79,
+      "file": "frontend/src/pages/auth/RegisterPage.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onChange form.set",
+      "line": 80,
+      "file": "frontend/src/pages/auth/RegisterPage.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onChange form.set",
+      "line": 83,
+      "file": "frontend/src/pages/auth/RegisterPage.tsx"
+    },
+    {
+      "kind": "file",
+      "value": "frontend/src/pages/auth/ResetPasswordPage.tsx",
+      "file": "frontend/src/pages/auth/ResetPasswordPage.tsx",
+      "line": 1
+    },
+    {
+      "kind": "link",
+      "value": "/auth/login",
+      "line": 42,
+      "file": "frontend/src/pages/auth/ResetPasswordPage.tsx"
+    },
+    {
+      "kind": "link",
+      "value": "/auth/login",
+      "line": 33,
+      "file": "frontend/src/pages/auth/ResetPasswordPage.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onSubmit submit",
+      "line": 44,
+      "file": "frontend/src/pages/auth/ResetPasswordPage.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onInput form.set",
+      "line": 46,
+      "file": "frontend/src/pages/auth/ResetPasswordPage.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onInput form.set",
+      "line": 49,
+      "file": "frontend/src/pages/auth/ResetPasswordPage.tsx"
+    },
+    {
+      "kind": "file",
+      "value": "frontend/src/pages/auth/VerifyEmailPage.tsx",
+      "file": "frontend/src/pages/auth/VerifyEmailPage.tsx",
+      "line": 1
+    },
+    {
+      "kind": "link",
+      "value": "/me",
+      "line": 33,
+      "file": "frontend/src/pages/auth/VerifyEmailPage.tsx"
+    },
+    {
+      "kind": "link",
+      "value": "/",
+      "line": 37,
+      "file": "frontend/src/pages/auth/VerifyEmailPage.tsx"
+    },
+    {
+      "kind": "link",
+      "value": "/me",
+      "line": 37,
+      "file": "frontend/src/pages/auth/VerifyEmailPage.tsx"
+    },
+    {
+      "kind": "link",
+      "value": "/",
+      "line": 40,
+      "file": "frontend/src/pages/auth/VerifyEmailPage.tsx"
+    },
+    {
+      "kind": "file",
+      "value": "frontend/src/shared/api/client.ts",
+      "file": "frontend/src/shared/api/client.ts",
+      "line": 1
+    },
+    {
+      "kind": "file",
+      "value": "frontend/src/shared/api/keys.ts",
+      "file": "frontend/src/shared/api/keys.ts",
+      "line": 1
+    },
+    {
+      "kind": "file",
+      "value": "frontend/src/shared/api/query-client.ts",
+      "file": "frontend/src/shared/api/query-client.ts",
+      "line": 1
+    },
+    {
+      "kind": "file",
+      "value": "frontend/src/shared/api/query-string.ts",
+      "file": "frontend/src/shared/api/query-string.ts",
+      "line": 1
+    },
+    {
+      "kind": "file",
+      "value": "frontend/src/shared/api/session.ts",
+      "file": "frontend/src/shared/api/session.ts",
+      "line": 1
+    },
+    {
+      "kind": "file",
+      "value": "frontend/src/shared/api/types.ts",
+      "file": "frontend/src/shared/api/types.ts",
+      "line": 1
+    },
+    {
+      "kind": "file",
+      "value": "frontend/src/shared/lib/coords.ts",
+      "file": "frontend/src/shared/lib/coords.ts",
+      "line": 1
+    },
+    {
+      "kind": "file",
+      "value": "frontend/src/shared/lib/formFeedback.ts",
+      "file": "frontend/src/shared/lib/formFeedback.ts",
+      "line": 1
+    },
+    {
+      "kind": "file",
+      "value": "frontend/src/shared/lib/format.ts",
+      "file": "frontend/src/shared/lib/format.ts",
+      "line": 1
+    },
+    {
+      "kind": "file",
+      "value": "frontend/src/shared/lib/forms.ts",
+      "file": "frontend/src/shared/lib/forms.ts",
+      "line": 1
+    },
+    {
+      "kind": "file",
+      "value": "frontend/src/shared/lib/geo.ts",
+      "file": "frontend/src/shared/lib/geo.ts",
+      "line": 1
+    },
+    {
+      "kind": "file",
+      "value": "frontend/src/shared/lib/media.ts",
+      "file": "frontend/src/shared/lib/media.ts",
+      "line": 1
+    },
+    {
+      "kind": "file",
+      "value": "frontend/src/shared/lib/password.ts",
+      "file": "frontend/src/shared/lib/password.ts",
+      "line": 1
+    },
+    {
+      "kind": "file",
+      "value": "frontend/src/shared/styles/index.css",
+      "file": "frontend/src/shared/styles/index.css",
+      "line": 1
+    },
+    {
+      "kind": "file",
+      "value": "frontend/src/shared/styles/tokens.css",
+      "file": "frontend/src/shared/styles/tokens.css",
+      "line": 1
+    },
+    {
+      "kind": "file",
+      "value": "frontend/src/shared/ui/button.tsx",
+      "file": "frontend/src/shared/ui/button.tsx",
+      "line": 1
+    },
+    {
+      "kind": "file",
+      "value": "frontend/src/shared/ui/cn.ts",
+      "file": "frontend/src/shared/ui/cn.ts",
+      "line": 1
+    },
+    {
+      "kind": "file",
+      "value": "frontend/src/shared/ui/display.tsx",
+      "file": "frontend/src/shared/ui/display.tsx",
+      "line": 1
+    },
+    {
+      "kind": "handler",
+      "value": "onClick l.onToggle",
+      "line": 17,
+      "file": "frontend/src/shared/ui/display.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onClick props.onRetry",
+      "line": 100,
+      "file": "frontend/src/shared/ui/display.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onClick props.onClick",
+      "line": 120,
+      "file": "frontend/src/shared/ui/display.tsx"
+    },
+    {
+      "kind": "file",
+      "value": "frontend/src/shared/ui/dropzone.tsx",
+      "file": "frontend/src/shared/ui/dropzone.tsx",
+      "line": 1
+    },
+    {
+      "kind": "handler",
+      "value": "onDragOver e.preventDefault",
+      "line": 43,
+      "file": "frontend/src/shared/ui/dropzone.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onDragLeave setOver",
+      "line": 43,
+      "file": "frontend/src/shared/ui/dropzone.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onDrop e.preventDefault",
+      "line": 44,
+      "file": "frontend/src/shared/ui/dropzone.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onChange accept",
+      "line": 51,
+      "file": "frontend/src/shared/ui/dropzone.tsx"
+    },
+    {
+      "kind": "file",
+      "value": "frontend/src/shared/ui/fields.tsx",
+      "file": "frontend/src/shared/ui/fields.tsx",
+      "line": 1
+    },
+    {
+      "kind": "handler",
+      "value": "onInput props.onInput",
+      "line": 109,
+      "file": "frontend/src/shared/ui/fields.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onBlur props.onBlur",
+      "line": 109,
+      "file": "frontend/src/shared/ui/fields.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onInput props.onInput",
+      "line": 133,
+      "file": "frontend/src/shared/ui/fields.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onChange props.onChange",
+      "line": 161,
+      "file": "frontend/src/shared/ui/fields.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onChange props.onChange",
+      "line": 196,
+      "file": "frontend/src/shared/ui/fields.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onClick props.onChange",
+      "line": 212,
+      "file": "frontend/src/shared/ui/fields.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onKeyDown if",
+      "line": 236,
+      "file": "frontend/src/shared/ui/fields.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onClick props.onChange",
+      "line": 242,
+      "file": "frontend/src/shared/ui/fields.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onInput props.onChange",
+      "line": 261,
+      "file": "frontend/src/shared/ui/fields.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onInput props.onChange",
+      "line": 262,
+      "file": "frontend/src/shared/ui/fields.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onInput props.onChange",
+      "line": 274,
+      "file": "frontend/src/shared/ui/fields.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onInput props.onChange",
+      "line": 275,
+      "file": "frontend/src/shared/ui/fields.tsx"
+    },
+    {
+      "kind": "file",
+      "value": "frontend/src/shared/ui/icon.tsx",
+      "file": "frontend/src/shared/ui/icon.tsx",
+      "line": 1
+    },
+    {
+      "kind": "file",
+      "value": "frontend/src/shared/ui/overlays.tsx",
+      "file": "frontend/src/shared/ui/overlays.tsx",
+      "line": 1
+    },
+    {
+      "kind": "handler",
+      "value": "onOpenChange props.onOpenChange",
+      "line": 26,
+      "file": "frontend/src/shared/ui/overlays.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onOpenChange props.onOpenChange",
+      "line": 66,
+      "file": "frontend/src/shared/ui/overlays.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onOpenChange props.onOpenChange",
+      "line": 95,
+      "file": "frontend/src/shared/ui/overlays.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onClick props.onOpenChange",
+      "line": 97,
+      "file": "frontend/src/shared/ui/overlays.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onClick props.onConfirm",
+      "line": 98,
+      "file": "frontend/src/shared/ui/overlays.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onChange props.onChange",
+      "line": 132,
+      "file": "frontend/src/shared/ui/overlays.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onClick const",
+      "line": 137,
+      "file": "frontend/src/shared/ui/overlays.tsx"
+    },
+    {
+      "kind": "file",
+      "value": "frontend/src/shared/ui/table.tsx",
+      "file": "frontend/src/shared/ui/table.tsx",
+      "line": 1
+    },
+    {
+      "kind": "file",
+      "value": "frontend/src/shared/ui/toast.tsx",
+      "file": "frontend/src/shared/ui/toast.tsx",
+      "line": 1
+    },
+    {
+      "kind": "handler",
+      "value": "onClick a",
+      "line": 60,
+      "file": "frontend/src/shared/ui/toast.tsx"
+    },
+    {
+      "kind": "handler",
+      "value": "onClick dismiss",
+      "line": 62,
+      "file": "frontend/src/shared/ui/toast.tsx"
+    }
+  ]
+}

@@ -1,0 +1,4 @@
+{
+  "ignoreRules": ["em-dash", "welcome-back", "tracked-caps-label", "status-dot", "template-punctuation", "reduced-motion"],
+  "ignorePaths": []
+}

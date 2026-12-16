@@ -225,19 +225,23 @@ export interface SegmentedProps<V extends string> {
 
 /** Переключатель режима (radiogroup): стрелки ←/→ меняют значение. */
 export function Segmented<V extends string>(props: SegmentedProps<V>) {
+  let group!: HTMLDivElement;
+  /** Стрелки меняют выбор радиогруппы; фокус переводится на выбранную кнопку внутри той же группы. */
   const move = (dir: 1 | -1) => {
     const opts = props.options;
-    const i = opts.findIndex((o) => o.value === props.value);
-    const next = opts[(i + dir + opts.length) % opts.length];
-    if (next) props.onChange(next.value);
+    const from = opts.findIndex((o) => o.value === props.value);
+    const next = opts[(from + dir + opts.length) % opts.length];
+    if (!next) return;
+    props.onChange(next.value);
+    globalThis.requestAnimationFrame?.(() => group.querySelectorAll<HTMLButtonElement>('[role="radio"]')[(from + dir + opts.length) % opts.length]?.focus());
   };
   return (
-    <div role="radiogroup" aria-label={props.label} class={cn("inline-flex rounded-xl border border-border-strong bg-surface p-1", props.class)}
+    <div ref={group} role="radiogroup" aria-label={props.label} class={cn("inline-flex rounded-xl border border-border-strong bg-surface p-1", props.class)}
       onKeyDown={(e) => { if (e.key === "ArrowRight" || e.key === "ArrowDown") { e.preventDefault(); move(1); } else if (e.key === "ArrowLeft" || e.key === "ArrowUp") { e.preventDefault(); move(-1); } }}>
       <For each={props.options}>
         {(o) => (
           <button type="button" role="radio" aria-checked={props.value === o.value} tabindex={props.value === o.value ? 0 : -1}
-            class={cn("inline-flex min-h-[40px] items-center gap-1.5 rounded-lg px-3 text-sm font-medium transition-colors",
+            class={cn("inline-flex min-h-tap items-center gap-1.5 rounded-lg px-3 text-sm font-medium transition-colors md:min-h-[40px]",
               props.value === o.value ? "bg-accent text-accent-fg" : "text-fg hover:bg-surface-2")}
             onClick={() => props.onChange(o.value)}>
             {o.icon}{o.label}
@@ -258,8 +262,8 @@ export interface DateRangeProps {
 
 export const DateRange: Component<DateRangeProps> = (props) => (
   <div class="grid grid-cols-2 gap-3">
-    <TextField type="date" label={props.labelFrom ?? "С даты"} value={props.from ?? ""} max={props.to} onInput={(v) => props.onChange(v || undefined, props.to)} />
-    <TextField type="date" label={props.labelTo ?? "По дату"} value={props.to ?? ""} min={props.from} onInput={(v) => props.onChange(props.from, v || undefined)} />
+    <TextField type="date" label={props.labelFrom ?? "Дата от"} value={props.from ?? ""} max={props.to} onInput={(v) => props.onChange(v || undefined, props.to)} />
+    <TextField type="date" label={props.labelTo ?? "Дата до"} value={props.to ?? ""} min={props.from} onInput={(v) => props.onChange(props.from, v || undefined)} />
   </div>
 );
 

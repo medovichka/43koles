@@ -60,7 +60,11 @@ export default function EventPage() {
     try {
       if (navigator.share) await navigator.share({ title: e.title, url: ogUrl });
       else { await navigator.clipboard.writeText(canonical); toast.success("Ссылка на событие скопирована"); }
-    } catch { /* пользователь закрыл диалог «Поделиться» */ }
+    } catch (err) {
+      // AbortError — пользователь сам закрыл диалог «Поделиться», молчим;
+      // остальное (буфер обмена запрещён, нет разрешения) — говорим, что ссылку не скопировали
+      if (!(err instanceof Error && err.name === "AbortError")) toast.error("Не удалось скопировать ссылку");
+    }
   };
 
   return (

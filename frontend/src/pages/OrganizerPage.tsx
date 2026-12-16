@@ -7,7 +7,7 @@ import { qk } from "../shared/api/keys";
 import type { EventStatus, OrganizerEventListItem, Page } from "../shared/api/types";
 import { formatDateTime } from "../shared/lib/format";
 import { ButtonLink } from "../shared/ui/button";
-import { Badge, Card, Chip, DisciplineBadge, EmptyState, ErrorState, LoadMore, Skeleton, type Tone } from "../shared/ui/display";
+import { Badge, Card, Chip, COLLAB_ROLE_LABEL, DisciplineBadge, EmptyState, ErrorState, LoadMore, Skeleton, type Tone } from "../shared/ui/display";
 
 const STATUS_META: Record<EventStatus, { label: string; tone: Tone }> = {
   draft: { label: "Черновик", tone: "neutral" },
@@ -21,6 +21,7 @@ const FILTERS: Array<{ id: EventStatus | null; label: string }> = [
   { id: null, label: "Все" }, { id: "draft", label: "Черновики" }, { id: "pending_review", label: "На модерации" },
   { id: "published", label: "Опубликованные" }, { id: "completed", label: "Завершённые" }, { id: "rejected", label: "Отклонённые" },
 ];
+const ROLE_LABEL: Partial<Record<OrganizerEventListItem["my_role"], string>> = { ...COLLAB_ROLE_LABEL, admin: "Администратор" };
 
 export default function OrganizerPage() {
   usePageTitle("Кабинет организатора");
@@ -66,7 +67,7 @@ export default function OrganizerPage() {
                           <div class="mb-1 flex flex-wrap items-center gap-2">
                             <DisciplineBadge code={ev.discipline.code} title={ev.discipline.title} />
                             <Badge tone={st().tone}>{st().label}</Badge>
-                            <Show when={ev.my_role !== "owner"}><Badge>{ev.my_role}</Badge></Show>
+                            <Show when={ev.my_role !== "owner"}><Badge>{ROLE_LABEL[ev.my_role] ?? ev.my_role}</Badge></Show>
                           </div>
                           <A href={`/organizer/events/${ev.id}`} class="row-link text-base font-semibold text-fg">{ev.title}</A>
                           <p class="mt-0.5 text-sm text-muted">{formatDateTime(ev.start_at)}</p>

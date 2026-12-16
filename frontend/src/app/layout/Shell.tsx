@@ -6,7 +6,7 @@ import { useQueryClient } from "@tanstack/solid-query";
 import { toast, ToastRegion } from "../../shared/ui/toast";
 import { Icon, type IconName } from "../../shared/ui/icon";
 import { IconButton, ButtonLink, Button } from "../../shared/ui/button";
-import { ErrorState } from "../../shared/ui/display";
+import { ErrorState, ROLE_LABEL } from "../../shared/ui/display";
 import { addAccount, api, getAccessToken, isAuthed, listAccounts, logout, switchAccount, user } from "../../shared/api/session";
 import { qk } from "../../shared/api/keys";
 import type { InAppNotification, SavedAccount } from "../../shared/api/types";
@@ -155,7 +155,7 @@ function LiveNotifications() {
                   <Show when={n.body}><p class="mt-0.5 text-xs text-muted">{n.body}</p></Show>
                 </div>
                 <button type="button" aria-label="Скрыть уведомление" onClick={() => dismiss(n.id)}
-                  class="-mr-1 -mt-1 inline-flex h-8 w-8 items-center justify-center rounded-full text-muted hover:bg-surface-2">
+                  class="-mr-1 -mt-1 inline-flex h-11 w-11 items-center justify-center rounded-full text-muted hover:bg-surface-2 md:h-8 md:w-8">
                   <Icon name="x" size={16} />
                 </button>
               </div>
@@ -278,7 +278,7 @@ function UserMenu() {
                   </span>
                   <span class="min-w-0 flex-1">
                     <span class="block truncate font-medium">{a.last_name} {a.first_name}</span>
-                    <span class="block truncate text-xs text-muted">{a.email} · {a.role}</span>
+                    <span class="block truncate text-xs text-muted">{a.email} · {ROLE_LABEL[a.role] ?? a.role}</span>
                   </span>
                 </DropdownMenu.Item>
               )}
@@ -388,7 +388,7 @@ export const Shell: ParentComponent = (props) => {
   });
   return (
     <div class="flex min-h-screen flex-col">
-      <a href="#main" class="visually-hidden focus:not-visually-hidden fixed left-2 top-2 z-[70] rounded-lg bg-accent px-4 py-2 font-semibold text-accent-fg focus:static">Перейти к содержимому</a>
+      <a href="#main" class="sr-only focus:not-sr-only focus:fixed focus:left-2 focus:top-2 focus:z-[70] focus:rounded-lg focus:bg-accent focus:px-4 focus:py-2 focus:font-semibold focus:text-accent-fg">Перейти к содержимому</a>
       <Show when={!immersive()}>
         <header class="sticky top-0 z-40 border-b border-border bg-bg/90 backdrop-blur">
           {/* relative — якорь полосы прогресса */}
@@ -424,7 +424,10 @@ export const Shell: ParentComponent = (props) => {
         </header>
         <VerifyBanner />
       </Show>
-      <main id="main" tabindex="-1" class={cn("relative flex-1 focus-visible:outline-none", !immersive() && "pb-20 md:pb-0")}>
+      {/* tabindex="-1" — цель ссылки «Перейти к содержимому» и программного фокуса после перехода.
+          Рамка :focus-visible из index.css остаётся: её user agents показывают на tabindex="-1"
+          только при навигации с клавиатуры, а при клике мышью она не появляется. */}
+      <main id="main" tabindex="-1" class={cn("relative flex-1", !immersive() && "pb-20 md:pb-0")}>
         <div class="page-slot" aria-busy={isRouting() ? "true" : undefined}>
           <ErrorBoundary fallback={(err, reset) => <div class="mx-auto max-w-2xl px-4 py-12"><ErrorState error={err} onRetry={reset} /></div>}>
             <Suspense fallback={<PageFallback />}>{props.children}</Suspense>

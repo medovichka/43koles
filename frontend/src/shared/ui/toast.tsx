@@ -57,9 +57,9 @@ function ToastView(props: { item: ToastItem; role: "status" | "alert" }) {
       <Icon name={ICON[props.item.tone]} size={20} class="mt-0.5" />
       <p class="flex-1 text-sm text-fg">{props.item.message}</p>
       <Show when={props.item.action}>
-        {(a) => <button type="button" class="min-h-9 rounded-md px-2 text-sm font-semibold text-accent hover:bg-surface-2" onClick={() => { a().onClick(); dismiss(props.item.id); }}>{a().label}</button>}
+        {(a) => <button type="button" class="min-h-11 rounded-md px-2 text-sm font-semibold text-accent hover:bg-surface-2 md:min-h-9" onClick={() => { a().onClick(); dismiss(props.item.id); }}>{a().label}</button>}
       </Show>
-      <button type="button" aria-label="Закрыть уведомление" class="-mr-1 inline-flex h-8 w-8 items-center justify-center rounded-full text-muted hover:bg-surface-2" onClick={() => dismiss(props.item.id)}>
+      <button type="button" aria-label="Закрыть уведомление" class="-mr-1 inline-flex h-11 w-11 items-center justify-center rounded-full text-muted hover:bg-surface-2 md:h-8 md:w-8" onClick={() => dismiss(props.item.id)}>
         <Icon name="x" size={16} />
       </button>
     </div>

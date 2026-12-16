@@ -15,7 +15,7 @@ import { BASIC_FIELD_ORDER, eventFormErrors, hasValue, isoToParts, parseRuDate, 
 import { useDictionaries } from "../features/events-board/api";
 import { STATUS_LABEL } from "../features/results/format";
 import { Button, ButtonLink } from "../shared/ui/button";
-import { Badge, Card, Chip, EmptyState, ErrorState, Skeleton } from "../shared/ui/display";
+import { Badge, Card, Chip, COLLAB_ROLE_LABEL, EmptyState, ErrorState, EVENT_STATUS_LABEL, REG_STATUS_LABEL, Skeleton } from "../shared/ui/display";
 import { FileDropzone } from "../shared/ui/dropzone";
 import { Checkbox, FieldShell, SelectField, TextArea, TextField, errorProps, inputClass } from "../shared/ui/fields";
 import { Icon } from "../shared/ui/icon";
@@ -364,7 +364,7 @@ export default function OrganizerEventPage() {
       <input type="number" class="w-20 rounded-lg border border-border-strong bg-surface px-2 py-1 text-sm" value={r.bib_number ?? ""}
         onBlur={(e) => { const v = e.currentTarget.value.trim(); const n = v ? Number(v) : null; if (n !== r.bib_number) void patchReg(r.id, { bib_number: n }); }} />
     ) },
-    { key: "st", header: "Статус", cell: (r) => <Badge tone={r.status === "confirmed" ? "success" : r.status === "rejected" ? "danger" : "warning"}>{r.status}</Badge> },
+    { key: "st", header: "Статус", cell: (r) => <Badge tone={r.status === "confirmed" ? "success" : r.status === "rejected" ? "danger" : "warning"}>{REG_STATUS_LABEL[r.status]}</Badge> },
     { key: "act", header: "Действия", align: "right", cell: (r) => (
       <div class="flex justify-end gap-1">
         <Show when={r.status === "pending" || r.status === "waitlist"}><Button size="sm" variant="secondary" onClick={() => void patchReg(r.id, { status: "confirmed" })}>Подтв.</Button></Show>
@@ -388,7 +388,7 @@ export default function OrganizerEventPage() {
             <Show when={evQuery.data}>
               {(e) => (
                 <div class="mt-1 flex flex-wrap items-center gap-2">
-                  <Badge>{e().status}</Badge>
+                  <Badge>{EVENT_STATUS_LABEL[e().status]}</Badge>
                   <Show when={e().rejection_reason}><Badge tone="danger">Отклонено: {e().rejection_reason}</Badge></Show>
                 </div>
               )}
@@ -609,7 +609,7 @@ export default function OrganizerEventPage() {
                   <For each={collabQ.data ?? []}>
                     {(c) => (
                       <div class="flex items-center justify-between rounded-lg bg-surface-2 px-3 py-2 text-sm">
-                        <div><b>{c.name}</b> <span class="text-xs text-muted">({c.role})</span></div>
+                        <div><b>{c.name}</b> <span class="text-xs text-muted">({COLLAB_ROLE_LABEL[c.role]})</span></div>
                         <Button size="sm" variant="ghost" icon="trash" onClick={() => void (async () => {
                           await api.delete(`/organizer/events/${params.id}/collaborators/${c.user_id}`);
                           void qc.invalidateQueries({ queryKey: qk.organizer.collaborators(params.id ?? "") });

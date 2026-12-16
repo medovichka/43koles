@@ -55,3 +55,24 @@ test("карточки ленты: поднимать z-index контейнер
   assert.doesNotMatch(card, /<div class="[^"]*\bz-\[\d+\]/);
   assert.match(card, /card-link/);
 });
+
+test("подписи ролей и статусов: каждый код API имеет русскую подпись", () => {
+  const src = readFileSync(new URL("shared/ui/display.tsx", root), "utf8");
+  for (const [name, codes] of [
+    ["ROLE_LABEL", ["athlete", "organizer", "admin"]],
+    ["EVENT_STATUS_LABEL", ["draft", "pending_review", "published", "rejected", "completed", "cancelled"]],
+    ["REG_STATUS_LABEL", ["pending", "confirmed", "waitlist", "cancelled", "rejected"]],
+  ] as const) {
+    assert.match(src, new RegExp(`export const ${name}\\b`), `нет словаря ${name}`);
+    for (const c of codes) assert.match(src, new RegExp(`\\b${c}:\\s*"`), `${name}: нет подписи для ${c}`);
+  }
+});
+
+test("DateRange: подписи по-русски и пикеры не перевёрнуты", () => {
+  const src = readFileSync(new URL("shared/ui/fields.tsx", root), "utf8");
+  assert.match(src, /labelFrom \?\? "Дата от"/);
+  assert.match(src, /labelTo \?\? "Дата до"/);
+  // «от» ограничивается max (to), «до» — min (from)
+  assert.match(src, /label=\{props\.labelFrom \?\? "Дата от"\}[^>]*max=\{props\.to\}/);
+  assert.match(src, /label=\{props\.labelTo \?\? "Дата до"\}[^>]*min=\{props\.from\}/);
+});

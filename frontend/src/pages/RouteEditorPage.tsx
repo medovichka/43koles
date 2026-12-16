@@ -267,7 +267,7 @@ export default function RouteEditorPage() {
               {(w, i) => (
                 <div class="flex items-center justify-between rounded-lg bg-surface-2 px-2 py-1 text-xs">
                   <span>#{i() + 1}: {w.lat.toFixed(4)}, {w.lon.toFixed(4)}</span>
-                  <Button size="sm" variant="ghost" icon="x" onClick={() => commitState(removeWaypoint(state(), w.id))} />
+                  <Button size="sm" variant="ghost" icon="x" aria-label={`Удалить опорную точку #${i() + 1}`} onClick={() => commitState(removeWaypoint(state(), w.id))} />
                 </div>
               )}
             </For>
@@ -279,7 +279,7 @@ export default function RouteEditorPage() {
               {(p) => (
                 <div class="flex items-center justify-between rounded-lg bg-surface-2 px-2 py-1 text-xs">
                   <span><b>{POINT_KIND_LABEL[p.kind]}</b>: {p.name}</span>
-                  <Button size="sm" variant="ghost" icon="x" onClick={() => commitState(removeControlPoint(state(), p.id))} />
+                  <Button size="sm" variant="ghost" icon="x" aria-label={`Удалить ${POINT_KIND_LABEL[p.kind]} ${p.name}`} onClick={() => commitState(removeControlPoint(state(), p.id))} />
                 </div>
               )}
             </For>
@@ -317,7 +317,7 @@ export default function RouteEditorPage() {
                   ID: <code class="text-fg">{r().id}</code> · {formatKm(r().distance_km, 1)} · ↑{formatMeters(r().ascent_m)}. Привяжите во вкладке «Дистанции».
                 </p>
               </div>
-              <Button size="sm" variant="ghost" icon="x" onClick={() => setSavedBanner(false)} />
+              <Button size="sm" variant="ghost" icon="x" aria-label="Скрыть уведомление о сохранении" onClick={() => setSavedBanner(false)} />
             </div>
             <div class="flex flex-wrap gap-2">
               <Button size="sm" variant="secondary" icon="download"

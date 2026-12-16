@@ -175,7 +175,7 @@ export const DatePicker: Component<DatePickerProps> = (props) => {
           <For each={days()}>
             {(d) => d === null ? <span role="gridcell" /> : (
               <button type="button" role="gridcell" data-day={d} aria-selected={date() === isoOf(d)} tabIndex={focusDay() === d ? 0 : -1}
-                class={cn("h-9 w-full rounded-lg text-sm tabular-nums hover:bg-surface-2 focus-visible:outline-2 focus-visible:outline-offset-1",
+                class={cn("h-10 w-full rounded-lg text-sm tabular-nums hover:bg-surface-2 focus-visible:outline-2 focus-visible:outline-offset-1 md:h-9",
                   date() === isoOf(d) && "bg-accent font-semibold text-accent-fg hover:bg-accent",
                   isoOf(d) === today && date() !== isoOf(d) && "font-bold text-accent")}
                 onClick={() => choose(isoOf(d))} onDblClick={withTime() ? undefined : apply}>{d}</button>
@@ -208,7 +208,7 @@ export const DatePicker: Component<DatePickerProps> = (props) => {
                 <For each={hourScale()}>
                   {(h, idx) => (
                     <button type="button" aria-pressed={idx() === 2} onClick={() => setHourOnly(h)}
-                      class={cn("h-9 rounded-md text-xs tabular-nums", idx() === 2 ? "bg-accent font-semibold text-accent-fg" : "bg-surface text-muted hover:text-fg")}>
+                      class={cn("h-10 rounded-md text-xs tabular-nums md:h-9", idx() === 2 ? "bg-accent font-semibold text-accent-fg" : "bg-surface text-muted hover:text-fg")}>
                       {pad(h)}
                     </button>
                   )}
@@ -219,7 +219,7 @@ export const DatePicker: Component<DatePickerProps> = (props) => {
                 <For each={minuteScale()}>
                   {(m, idx) => (
                     <button type="button" aria-pressed={idx() === 2} onClick={() => setMinuteOnly(m)}
-                      class={cn("h-9 rounded-md text-xs tabular-nums", idx() === 2 ? "bg-accent font-semibold text-accent-fg" : "bg-surface text-muted hover:text-fg")}>
+                      class={cn("h-10 rounded-md text-xs tabular-nums md:h-9", idx() === 2 ? "bg-accent font-semibold text-accent-fg" : "bg-surface text-muted hover:text-fg")}>
                       :{pad(m)}
                     </button>
                   )}
