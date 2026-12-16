@@ -360,14 +360,26 @@ fi
 step "[3/7] База данных и кэш"
 docker compose up -d db cache
 echo "    жду готовности БД..."
+# healthcheck db только «принимает соединения»: во время первой инициализации (initdb + расширения) он может
+# сработать раньше, чем сервер начнёт отвечать на TCP — а контейнер migrate стартует сразу после healthy.
+# Поэтому ждём именно живое TCP-соединение внутри сети compose (pg_isready с -h 127.0.0.1) и потом один раз
+# прогоняем миграции; при гонке старта повторяем с паузой.
+db_ready=0
 for i in $(seq 1 60); do
-  docker compose exec -T db pg_isready -U "${POSTGRES_USER:-kolesa}" >/dev/null 2>&1 && break
+  if docker compose exec -T db pg_isready -h 127.0.0.1 -p 5432 -U "${POSTGRES_USER:-kolesa}" >/dev/null 2>&1; then db_ready=1; break; fi
   sleep 1
 done
+[[ $db_ready -eq 1 ]] || die "БД не ответила за 60 с — docker compose logs --tail=50 db"
 
-# ── 5. Миграции ─────────────────────────────────────────────────────────────
 step "[4/7] Миграции БД"
-docker compose run --rm migrate
+# миграция — идемпотентный `alembic upgrade head`: при гонке старта контейнера БД повторяем до 3 раз
+MIGRATE_OK=0
+for attempt in 1 2 3; do
+  if docker compose run --rm migrate; then MIGRATE_OK=1; break; fi
+  echo "    попытка миграции $attempt не удалась, повтор через 3 с..." >&2
+  sleep 3
+done
+[[ $MIGRATE_OK -eq 1 ]] || die "миграции не применились — docker compose logs --tail=80 db"
 
 # ── 6. SPA ──────────────────────────────────────────────────────────────────
 step "[5/7] Сборка SPA (frontend/dist)"

@@ -25,7 +25,9 @@ services:
     volumes:
       - pgdata:/var/lib/postgresql
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-kolesa} -d ${POSTGRES_DB:-kolesa}"]
+      # Проверяем TCP-соединение через 127.0.0.1, а не unix-сокет: во время initdb сокет уже открыт,
+      # а TCP-порт ещё не слушается — именно на этом падал migrate с ConnectionRefusedError.
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -p 5432 -U ${POSTGRES_USER:-kolesa} -d ${POSTGRES_DB:-kolesa}"]
       interval: 5s
       timeout: 3s
       retries: 10
