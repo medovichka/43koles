@@ -142,6 +142,7 @@ def test_route_visibility():
     assert not can_view_route(None, vis_private) and not can_view_route(STRANGER, vis_private)
     assert can_view_route(OWNER, vis_private) and can_view_route(ADMIN, vis_private) and can_view_route(CO, vis_private)
     assert can_view_route(None, {**vis_private, "is_public": True})
+    # опорные точки маршрута видны всем: публичная карта события рисует точки как редактор
     assert can_see_waypoints(OWNER, OWNER.id) and can_see_waypoints(ADMIN, OWNER.id)
-    assert not can_see_waypoints(STRANGER, OWNER.id) and not can_see_waypoints(None, OWNER.id)
+    assert can_see_waypoints(STRANGER, OWNER.id) and can_see_waypoints(None, OWNER.id)
     assert can_revise_route(OWNER, OWNER.id) and can_revise_route(ADMIN, OWNER.id) and not can_revise_route(STRANGER, OWNER.id)

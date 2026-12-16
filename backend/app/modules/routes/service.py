@@ -101,7 +101,7 @@ class RoutesService:
             points=[RoutePointOut(id=p["id"], kind=p["kind"], name=p["name"], lat=p["lat"], lon=p["lon"],
                                   distance_km=None if p["distance_km"] is None else float(p["distance_km"]),
                                   open_offset_min=p["open_offset_min"], close_offset_min=p["close_offset_min"]) for p in points],
-            waypoints=row["waypoints"] if policies.can_see_waypoints(principal, row["created_by"]) else None,
+            waypoints=row["waypoints"],
             gpx_url=f"/api/v1/routes/{row['id']}/gpx")
 
     async def _check_revision(self, principal: Principal, previous_route_id: uuid.UUID | None) -> None:

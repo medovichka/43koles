@@ -59,7 +59,7 @@ class RouteOut(BaseModel):
     previous_route_id: UUID | None = None
     created_at: datetime
     points: list[RoutePointOut] = Field(default_factory=list)
-    waypoints: list[dict[str, Any]] | None = None   # только владельцу/admin
+    waypoints: list[dict[str, Any]] | None = None   # опорные точки маршрута для карты
     gpx_url: str
 
 

@@ -29,7 +29,7 @@ def _cc(is_public: bool) -> str:
     return IMMUTABLE if is_public else PRIVATE   # ревизии неизменяемы -> кэш на сутки
 
 
-@router.get("/routes/{route_id}", response_model=RouteOut, summary="Метаданные маршрута и точки (waypoints — только владельцу)")
+@router.get("/routes/{route_id}", response_model=RouteOut, summary="Метаданные маршрута и точки (waypoints — опорные точки для карты)")
 async def get_route(route_id: UUID, request: Request, svc: Svc, principal: PrincipalOpt) -> Response:
     out, is_public = await svc.get(route_id, principal)
     return json_response(request, out.model_dump(mode="json"), cache_control=_cc(is_public), personalised=principal is not None and not is_public)

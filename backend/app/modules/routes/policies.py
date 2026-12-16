@@ -19,8 +19,8 @@ def can_view_route(principal: Principal | None, vis: dict[str, Any]) -> bool:
 
 
 def can_see_waypoints(principal: Principal | None, created_by: UUID | None) -> bool:
-    """Поле waypoints (опорные точки редактора) — только владельцу и admin."""
-    return principal is not None and (principal.is_admin or principal.id == created_by)
+    """Поле waypoints (опорные точки редактора) видят все: на публичной карте маршрута точки показываются как в редакторе."""
+    return True
 
 
 def can_revise_route(principal: Principal, created_by: UUID | None) -> bool:
