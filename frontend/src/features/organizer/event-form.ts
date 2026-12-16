@@ -110,9 +110,8 @@ export interface EventDraft {
   registrationMode: string;
   regOpens: { date: string; time: string };
   regDeadline: { date: string; time: string };
-  /** строка в поле — пустая значит «не указана» */
-  lat: string;
-  lon: string;
+  /** Координаты старта: задаёт редактор маршрута, здесь только проверяем их наличие */
+  startPoint: { lat: number; lon: number } | null;
   externalUrl: string;
   now?: Date;
 }
@@ -176,14 +175,9 @@ export function eventFormErrors(d: EventDraft): FormErrors {
     e.reg_opens = "Открытие регистрации должно быть раньше дедлайна";
   }
 
-  const lat = d.lat.trim();
-  const lon = d.lon.trim();
-  if (lat !== "" || lon !== "") {
-    const latN = Number(lat);
-    const lonN = Number(lon);
-    if (lat === "" || lon === "" || Number.isNaN(latN) || Number.isNaN(lonN)) e.start_point = "Укажите обе координаты старта";
-    else if (latN < -90 || latN > 90) e.start_point = "Широта — от −90 до 90";
-    else if (lonN < -180 || lonN > 180) e.start_point = "Долгота — от −180 до 180";
+  // Координаты старта приходят из редактора маршрута (первая опорная точка)
+  if (d.startPoint && (Math.abs(d.startPoint.lat) > 90 || Math.abs(d.startPoint.lon) > 180 || !Number.isFinite(d.startPoint.lat) || !Number.isFinite(d.startPoint.lon))) {
+    e.start_point = "Координаты старта вне допустимого диапазона — поправьте маршрут";
   }
 
   const url = d.externalUrl.trim();

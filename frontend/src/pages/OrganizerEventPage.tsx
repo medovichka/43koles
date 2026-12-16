@@ -1,5 +1,5 @@
 import { For, Show, createEffect, createMemo, createSignal } from "solid-js";
-import { useNavigate, useParams, useSearchParams } from "@solidjs/router";
+import { A, useNavigate, useParams, useSearchParams } from "@solidjs/router";
 import { createQuery, useQueryClient } from "@tanstack/solid-query";
 import { usePageTitle } from "../app/title";
 import { api, downloadAuthFile } from "../shared/api/session";
@@ -59,8 +59,9 @@ export default function OrganizerEventPage() {
   /** Ошибки по полям: клиентские (до отправки) и серверные — в одном месте */
   const [errors, setErrors] = createSignal<FormErrors>({});
   const [waitlist, setWaitlist] = createSignal(false);
-  const [lat, setLat] = createSignal("58.60");
-  const [lon, setLon] = createSignal("49.66");
+  // Координаты старта не редактируются здесь: их задаёт редактор маршрута (опорная точка)
+  const lat = () => evQuery.data?.start_point?.lat ?? null;
+  const lon = () => evQuery.data?.start_point?.lon ?? null;
   const [spName, setSpName] = createSignal("");
   const [spAddr, setSpAddr] = createSignal("");
   const [extUrl, setExtUrl] = createSignal("");
@@ -84,7 +85,6 @@ export default function OrganizerEventPage() {
     setRegOpensDate(op.date); setRegOpensTime(op.time);
     setRegDeadlineDate(dl.date); setRegDeadlineTime(dl.time);
     setErrors({});
-    if (e.start_point) { setLat(String(e.start_point.lat)); setLon(String(e.start_point.lon)); }
     setSpName(e.start_point_name ?? ""); setSpAddr(e.start_address ?? "");
     setExtUrl(e.external_url ?? ""); setFeeNote(e.fee_note ?? "");
     setDists(e.distances.length ? e.distances.map((d) => ({
@@ -122,7 +122,7 @@ export default function OrganizerEventPage() {
     start: { date: startDate(), time: startTime() }, end: { date: endDate(), time: endTime() },
     registrationMode: String(regMode()),
     regOpens: { date: regOpensDate(), time: regOpensTime() }, regDeadline: { date: regDeadlineDate(), time: regDeadlineTime() },
-    lat: lat(), lon: lon(), externalUrl: extUrl(),
+    startPoint: evQuery.data?.start_point ?? null, externalUrl: extUrl(),
   });
   type Draft = ReturnType<typeof draft>;
 
@@ -158,16 +158,13 @@ export default function OrganizerEventPage() {
     if (!validate(d, { focus: true })) return;
     const tz = d.timezone;
     setSavingBasic(true);
-    const startPoint = d.lat.trim() !== "" && d.lon.trim() !== ""
-      ? { lat: Number(d.lat), lon: Number(d.lon) }
-      : null;
     const payload: Record<string, unknown> = {
       title: d.title.trim(), summary: d.summary.trim() || null, description_md: d.descriptionMd,
       start_at: toIso(d.start.date, d.start.time, tz), end_at: toIso(d.end.date, d.end.time, tz),
       registration_opens_at: hasValue(d.regOpens) ? toIso(d.regOpens.date, d.regOpens.time, tz) : null,
       registration_deadline: hasValue(d.regDeadline) ? toIso(d.regDeadline.date, d.regDeadline.time, tz) : null,
       waitlist_enabled: waitlist(),
-      start_point: startPoint, start_point_name: spName().trim() || null, start_address: spAddr().trim() || null,
+      start_point: d.startPoint, start_point_name: spName().trim() || null, start_address: spAddr().trim() || null,
       external_url: d.externalUrl.trim() || null, fee_note: feeNote().trim() || null,
     };
     if (isNew() || evQuery.data?.status === "draft" || evQuery.data?.status === "rejected") {
@@ -471,14 +468,15 @@ export default function OrganizerEventPage() {
                     </div>
 
                     <div class="grid gap-4 sm:grid-cols-2">
-                      <fieldset id="event-field-start_point" class="flex flex-col gap-2">
-                        <legend class="mb-1 text-sm font-medium text-fg">Точка старта на карте</legend>
-                        <div class="grid grid-cols-2 gap-3">
-                          <TextField label="Широта" type="number" step="any" inputmode="decimal" value={lat()} onInput={setLat} error={errors().start_point} />
-                          <TextField label="Долгота" type="number" step="any" inputmode="decimal" value={lon()} onInput={setLon} />
-                        </div>
-                        <p class="text-xs text-muted">Нужна для погоды и карты. Без неё событие нельзя отправить на модерацию.</p>
-                      </fieldset>
+                      <div id="event-field-start_point" class="flex flex-col gap-2">
+                        <span class="text-sm font-medium text-fg">Точка старта на карте</span>
+                        <Show when={lat() !== null && lon() !== null} fallback={
+                          <p class="text-xs text-muted">Координаты старта ещё не заданы — задайте первую опорную точку маршрута в редакторе. Без них событие нельзя отправить на модерацию.</p>
+                        }>
+                          <p class="text-xs text-muted">Координаты старта привязаны к первой опорной точке маршрута: <b class="tabular-nums text-fg">{lat()!.toFixed(4)}, {lon()!.toFixed(4)}</b>. Изменить — в <A href={`/organizer/events/${params.id}/route`} class="font-medium">редакторе маршрута</A>.</p>
+                        </Show>
+                        <Show when={errors().start_point}><p class="text-sm text-danger">{errors().start_point}</p></Show>
+                      </div>
                       <div class="flex flex-col gap-4">
                         <TextField label="Название точки старта" value={spName()} onInput={setSpName} placeholder="Напр. Театральная площадь" />
                         <TextField label="Адрес старта" value={spAddr()} onInput={setSpAddr} autocomplete="street-address" placeholder="Напр. Киров, Театральная площадь, 1" />

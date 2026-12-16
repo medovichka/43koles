@@ -14,8 +14,6 @@ export interface EventTimelineProps {
   onHover?: (id: string | null) => void;
   /** Прокрутить к карточке и подсветить (клик по пину карты) */
   onReveal?: (id: string) => void;
-  /** Показать точку на карте (кнопка на миниатюре карты в карточке) */
-  onShowOnMap?: (id: string) => void;
   onReset?: () => void;
   emptyHint?: string;
 }
@@ -54,8 +52,7 @@ export const EventTimeline: Component<EventTimelineProps> = (props) => {
                     <For each={list}>
                       {(e) => (
                         <li>
-                          <EventCardView event={e} highlighted={props.highlightId === e.id} onHover={props.onHover}
-                            onShowOnMap={props.onShowOnMap ? () => props.onShowOnMap!(e.id) : undefined} />
+                          <EventCardView event={e} highlighted={props.highlightId === e.id} onHover={props.onHover} />
                         </li>
                       )}
                     </For>

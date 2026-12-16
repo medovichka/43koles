@@ -44,11 +44,6 @@ export default function HomePage() {
     if (view() === "map" && !desktop()) setView("list");
     queueMicrotask(() => document.getElementById(`event-${id}`)?.scrollIntoView({ behavior: prefersReducedMotion() ? "auto" : "smooth", block: "center" }));
   };
-  /** Миниатюра карты в карточке подсвечивает точку на карте, не уводя со страницы; на мобильном переключает на карту. */
-  const showOnMap = (id: string) => {
-    setHighlight(id);
-    if (!desktop()) setView("map");
-  };
 
   return (
     <div class="mx-auto w-full max-w-[1600px] px-4 py-4 lg:grid lg:grid-cols-[minmax(440px,5fr)_7fr] lg:gap-6 lg:py-5">
@@ -65,7 +60,7 @@ export default function HomePage() {
             options={[{ value: "list", label: "Список", icon: <Icon name="list" size={16} /> }, { value: "map", label: "Карта", icon: <Icon name="map" size={16} /> }]} />
         </div>
         <div class={cn(view() === "map" && "hidden lg:block")}>
-          <EventTimeline filters={filters()} highlightId={highlight()} onHover={setHighlight} onReveal={revealCard} onShowOnMap={showOnMap}
+          <EventTimeline filters={filters()} highlightId={highlight()} onHover={setHighlight} onReveal={revealCard}
             onReset={() => setFilters(defaultFilters())} />
         </div>
       </div>

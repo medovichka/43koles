@@ -217,6 +217,19 @@ export default function RouteEditorPage() {
     finally { setSaving(false); }
   };
 
+  /** Первая опорная точка маршрута — точка старта события на карте. */
+  const applyStartPoint = async () => {
+    const w = state().waypoints[0];
+    if (!w) return;
+    if (!params.id) return toast.error("Событие не найдено");
+    try {
+      await api.patch(`/organizer/events/${params.id}`, { start_point: { lat: Number(w.lat.toFixed(6)), lon: Number(w.lon.toFixed(6)) } });
+      void qc.invalidateQueries({ queryKey: qk.organizer.event(params.id) });
+      void qc.invalidateQueries({ queryKey: qk.events.all });
+      toast.success("Точка старта события установлена по первой опорной точке");
+    } catch (err) { toast.error(err instanceof Error ? err.message : "Не удалось сохранить точку старта"); }
+  };
+
   const modeOptions = createMemo(() => [
     { value: "road" as const, label: "По дорогам" },
     { value: "straight" as const, label: "Прямые линии" },
@@ -271,6 +284,18 @@ export default function RouteEditorPage() {
                 </div>
               )}
             </For>
+          </section>
+
+          <section class="flex flex-col gap-1.5">
+            <h3 class="text-xs uppercase text-muted">Точка старта события</h3>
+            <Show when={state().waypoints[0]} fallback={<p class="text-xs text-muted">Поставьте первую опорную точку — она станет точкой старта события на карте.</p>}>
+              {(w) => (
+                <div class="flex flex-col gap-2 rounded-lg bg-surface-2 p-2 text-xs">
+                  <span class="tabular-nums">Первая опорная точка: <b class="text-fg">{w().lat.toFixed(4)}, {w().lon.toFixed(4)}</b></span>
+                  <Button size="sm" variant="secondary" icon="map-pin" disabled={!params.id} onClick={() => void applyStartPoint()}>Сделать точкой старта</Button>
+                </div>
+              )}
+            </Show>
           </section>
 
           <section class="flex flex-col gap-1.5">

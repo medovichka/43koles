@@ -79,12 +79,13 @@
 
 /* ── Карточка события: растянутая ссылка заголовка ─────────────────────────────
  * Один интерактивный элемент на карточку расширяет область клика через ::after.
- * Независимые действия (избранное, «на карте») подняты над наложением — иначе клик по ним
+ * Независимые действия (избранное) подняты над наложением — иначе клик по ним
  * перехватывает ссылка, а с клавиатуры они остаются недостижимы под покрытием.
  * Фокус рисуется на карточке, а не на самой ссылке: иначе кольцо обрезается при overflow: hidden. */
 .event-card:has(a.card-link) { container-type: inline-size; }
 .event-card { overflow: visible; }   /* без max-height: обложка тянется по высоте карточки, кнопки не вылезают */
-.event-card a.card-link { position: relative; }
+.event-card { cursor: pointer; }
+.event-card a.card-link { position: static; }
 .event-card a.card-link::after { z-index: 0; content: ""; position: absolute; inset: 0; border-radius: inherit; }
 .event-card a.card-link:focus-visible { outline: none; }
 .event-card:has(a.card-link:focus-visible) { outline: 2px solid rgb(var(--accent)); outline-offset: 2px; }

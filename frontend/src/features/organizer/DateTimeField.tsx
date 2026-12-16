@@ -1,7 +1,6 @@
-import type { Component, JSX } from "solid-js";
+import type { Component } from "solid-js";
 import { For, Show, createMemo, createSignal, onCleanup, onMount } from "solid-js";
 import { Portal } from "solid-js/web";
-import { FieldShell, inputClass, errorProps } from "../../shared/ui/fields";
 import { Icon } from "../../shared/ui/icon";
 import { cn } from "../../shared/ui/cn";
 import { daysInMonth, humanRuDate, isDstDay, maskRuDate, maskRuTime, parseRuDate, parseRuTime } from "./event-form";
@@ -9,10 +8,9 @@ import { daysInMonth, humanRuDate, isDstDay, maskRuDate, maskRuTime, parseRuDate
 /*
  * Выбор даты и времени на русском.
  *
- * Ручной ввод «25.01.2026» + «10:00» остаётся основным: с клавиатуры и на телефоне это быстрее календаря.
- * Пикер — кнопка «Выбрать дату», открывающая панель: месяцы, неделя пн–вс, быстрые переходы
- * («Сегодня», «Завтра», «+7 дней», «+30 дней») и строка времени с подсказками. На телефоне та же панель
- * открывается нижним листом на всю ширину, на десктопе — ровно над полем.
+ * Одна кнопка «Выбрать дату и время» открывает панель: месяцы, неделя пн–вс, быстрые переходы
+ * («Сегодня», «Завтра», «+7 дней», «+30 дней») и выбор времени. На телефоне панель — нижним листом
+ * на всю ширину, на десктопе — рядом с кнопкой.
  * Нативный `datetime-local` не подходит: формат ГГГГ-ММ-ДДTЧЧ:ММ, порядок полей и подписи задаёт браузер,
  * а неверный ввод молча сбрасывает значение.
  */
@@ -56,14 +54,16 @@ interface DatePickerProps {
 export const DatePicker: Component<DatePickerProps> = (props) => {
   let host!: HTMLDialogElement;
   const withTime = () => props.withTime !== false;
-  const [date, setDate] = createSignal(props.value.date || "");
-  const [time, setTime] = createSignal(props.value.time || "10:00");
+  const initDate = props.value.date && parseRuDate(props.value.date) ? props.value.date : "";
+  const initTime = maskRuTime(props.value.time || "10:00");
+  const [date, setDate] = createSignal(initDate);
+  const [time, setTime] = createSignal(initTime || "10:00");
   const [view, setView] = createSignal((() => {
     const base = props.value.date && parseRuDate(props.value.date) ? props.value.date : todayIso();
     const [y, m] = base.split("-").map(Number) as [number, number];
     return { year: y, month: m };
   })());
-  const [focusDay, setFocusDay] = createSignal(1);
+  const [focusDay, setFocusDay] = createSignal(initDate ? Number(initDate.slice(8, 10)) || 1 : 1);
   let grid: HTMLDivElement | undefined;
 
   /* Позиция панели: под полем, справа выровнена по полю, с откатом вверх при нехватке места. */
@@ -239,131 +239,6 @@ export const DatePicker: Component<DatePickerProps> = (props) => {
   );
 };
 
-interface DateFieldProps {
-  label: string;
-  /** Значение в формате YYYY-MM-DD (или пустая строка) */
-  value: string;
-  onChange: (iso: string) => void;
-  error?: string | undefined;
-  hint?: string;
-  required?: boolean;
-  /** Без видимой подписи — для строки «Дата + Время», где пару называет legend */
-  hideLabel?: boolean;
-  class?: string;
-}
-
-/**
- * Поле даты «ДД.ММ.ГГГГ»: ручной ввод с маской + кнопка пикера. Наверх дата уходит, только когда она
- * существует; ввод мусора оставляет значение нетронутым и подсвечивается ошибкой при отправке.
- */
-export const DateField: Component<DateFieldProps> = (props) => {
-  const shown = () => props.value.split("-").reverse().join(".");
-  const [text, setText] = createSignal(shown());
-  // внешняя установка (загрузка события, пикер, сброс) — синхронизируем, свой ввод не трогаем
-  let lastValue = props.value;
-  const sync = () => { if (props.value !== lastValue) { lastValue = props.value; setText(shown()); } };
-  const timer = setInterval(sync, 200);
-  onCleanup(() => clearInterval(timer));
-  const [open, setOpen] = createSignal(false);
-  let anchor: HTMLSpanElement | undefined;
-  const onInput = (raw: string) => {
-    const masked = maskRuDate(raw);
-    setText(masked);
-    if (masked.length === 0) return props.onChange("");
-    const iso = parseRuDate(masked);
-    if (iso) props.onChange(iso);
-  };
-  return (
-    <FieldShell label={props.label} error={props.error} hint={props.hint} required={props.required} class={props.class} hideLabel={props.hideLabel}>
-      {(a) => (
-        <>
-          <div class="relative">
-            <input
-              id={a.id} type="text" inputMode="numeric" autocomplete="off" spellcheck={false} placeholder={"ДД.ММ.ГГГГ"}
-              value={text()} required={props.required} class={cn(inputClass, "pr-11 tabular-nums")}
-              {...errorProps(props.error, a.errorId, a.hintId)}
-              onInput={(e) => { const el = e.currentTarget; onInput(el.value); el.value = text(); }}
-              onFocus={(e) => e.currentTarget.select()}
-            />
-            <button type="button" aria-label={`Выбрать дату в календаре: ${props.label}`} aria-haspopup="dialog" aria-expanded={open()}
-              onClick={() => setOpen(true)}
-              class="absolute right-1 top-1 inline-flex h-9 w-9 items-center justify-center rounded-lg text-muted hover:bg-surface-2 hover:text-fg focus-visible:text-fg">
-              <Icon name="calendar" size={18} />
-            </button>
-          </div>
-          <span ref={anchor} class="contents" aria-hidden="true" />
-          <Show when={open()}>
-            <Portal>
-              <DatePicker title={props.label} value={{ date: props.value, time: "" }} withTime={false} anchor={() => anchor}
-                onPick={(r) => props.onChange(r.date)} onClose={() => setOpen(false)} />
-            </Portal>
-          </Show>
-        </>
-      )}
-    </FieldShell>
-  );
-};
-
-interface TimeFieldProps {
-  label: string;
-  value: string;
-  onChange: (hhmm: string) => void;
-  error?: string | undefined;
-  hint?: string;
-  required?: boolean;
-  hideLabel?: boolean;
-  class?: string;
-}
-
-/** Поле времени ЧЧ:ММ: маска, подсказки (10:00, 10:15, …) и нормализация при уходе из поля. */
-export const TimeField: Component<TimeFieldProps> = (props) => {
-  const [listOpen, setListOpen] = createSignal(false);
-  const suggestions = createMemo(() => {
-    const typed = parseRuTime(props.value);
-    const base = typed ? Number(typed.slice(0, 2)) * 60 + Number(typed.slice(3)) : 8 * 60;
-    const start = Math.floor(base / 15) * 15;
-    return Array.from({ length: 4 }, (_, i) => { const m = (start + i * 15) % (24 * 60); return `${pad(Math.floor(m / 60))}:${pad(m % 60)}`; })
-      .filter((s, i, all) => all.indexOf(s) === i);
-  });
-  const normalized = () => { const t = parseRuTime(props.value); return t && t !== props.value ? t : null; };
-  return (
-    <FieldShell label={props.label} error={props.error} hint={props.hint} required={props.required} class={props.class} hideLabel={props.hideLabel}>
-      {(a) => (
-        <div class="relative">
-          <input
-            id={a.id} type="text" inputMode="numeric" autocomplete="off" placeholder={"ЧЧ:ММ"}
-            value={props.value} required={props.required} class={cn(inputClass, "pr-11 tabular-nums")}
-            {...errorProps(props.error, a.errorId, a.hintId)}
-            onInput={(e) => { props.onChange(maskRuTime(e.currentTarget.value)); setListOpen(true); }}
-            onFocus={() => setListOpen(true)}
-            onBlur={() => { setListOpen(false); const t = parseRuTime(props.value); if (t && t !== props.value) props.onChange(t); }}
-            onKeyDown={(e) => { if (e.key === "Escape") setListOpen(false); }}
-          />
-          <button type="button" tabIndex={-1} aria-label={`Подсказки времени: ${props.label}`}
-            class="absolute right-1 top-1 inline-flex h-9 w-9 items-center justify-center rounded-lg text-muted hover:bg-surface-2 hover:text-fg"
-            onMouseDown={(e) => e.preventDefault()} onClick={() => setListOpen((o) => !o)}>
-            <Icon name="clock" size={18} />
-          </button>
-          <Show when={listOpen()}>
-            <div class="absolute inset-x-0 top-full z-30 mt-1 overflow-hidden rounded-xl border border-border bg-surface shadow-card">
-              <Show when={normalized()}><p class="px-3 pt-2 text-xs text-muted">Будет сохранено: <b class="tabular-nums text-fg">{normalized()}</b></p></Show>
-              <ul role="listbox" aria-label="Подсказки времени">
-                <For each={suggestions()}>
-                  {(t) => (
-                    <li role="option" aria-selected={props.value === t}>
-                      <button type="button" class="block w-full px-3 py-2 text-left text-sm tabular-nums hover:bg-surface-2 focus-visible:bg-surface-2" onMouseDown={(e) => e.preventDefault()} onClick={() => { props.onChange(t); setListOpen(false); }}>{t}</button>
-                    </li>
-                  )}
-                </For>
-              </ul>
-            </div>
-          </Show>
-        </div>
-      )}
-    </FieldShell>
-  );
-};
-
 interface DateTimeFieldProps {
   label: string;
   date: string;
@@ -379,7 +254,7 @@ interface DateTimeFieldProps {
   class?: string;
 }
 
-/** Дата + время одной группой: пикер открывается с уже выбранным временем, подпись «вс, 25 января · 10:00». */
+/** Дата + время одной кнопкой: открывает пикер с предзаполненными датой и временем. */
 export const DateTimeField: Component<DateTimeFieldProps> = (props) => {
   const [open, setOpen] = createSignal(false);
   let anchor: HTMLSpanElement | undefined;
@@ -392,19 +267,16 @@ export const DateTimeField: Component<DateTimeFieldProps> = (props) => {
         <Show when={props.required}><span class="ml-0.5 text-danger" aria-hidden="true">*</span></Show>
       </legend>
       <Show when={props.hint}><p class="text-xs text-muted">{props.hint}</p></Show>
-      {/* Дата и время отдельными подписанными полями: вместе в одной тесной строке подписи терялись */}
-      <div class="grid grid-cols-[minmax(0,1fr)_7rem] gap-2.5">
-        <DateField label="Дата" hideLabel value={props.date} onChange={props.onDate} error={props.dateError} required={props.required} />
-        <TimeField label="Время" hideLabel value={props.time} onChange={props.onTime} error={props.timeError} required={props.required} />
-      </div>
       <span ref={anchor} class="contents" aria-hidden="true" />
-      {/* Через панель выбирают и дату, и время; поле времени при этом остаётся под рукой */}
       <button type="button" onClick={() => setOpen(true)} aria-haspopup="dialog" aria-expanded={open()}
         class="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl border border-border-strong bg-surface px-3 text-sm font-medium text-fg hover:border-accent hover:bg-surface-2 focus-visible:border-accent">
         <Icon name="calendar" size={18} class="text-accent" />{props.date ? "Изменить дату и время" : "Выбрать дату и время"}
       </button>
       <Show when={caption()}>
-        <p class="text-xs text-muted"><span class="visually-hidden">Выбрано: </span>{caption()}</p>
+        <p class="text-sm text-fg"><span class="visually-hidden">Выбрано: </span>{caption()}</p>
+      </Show>
+      <Show when={props.dateError || props.timeError}>
+        <p class="text-sm text-danger">{props.dateError ?? props.timeError}</p>
       </Show>
       <Show when={dst()}>
         <p class="flex items-start gap-1.5 text-xs text-warning"><Icon name="alert" size={14} class="mt-0.5" />В этот день в часовом поясе события переводят часы — сверьте время старта.</p>
