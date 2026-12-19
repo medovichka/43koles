@@ -5,7 +5,8 @@ import { usePageTitle } from "../app/title";
 import { api } from "../shared/api/session";
 import { qk } from "../shared/api/keys";
 import type { EventStatus, OrganizerEventListItem, Page } from "../shared/api/types";
-import { formatDateTime } from "../shared/lib/format";
+import { dateLeafParts } from "../shared/lib/format";
+import { DateLeaf, PageHeader } from "../shared/ui/layout";
 import { ButtonLink } from "../shared/ui/button";
 import { Badge, Card, Chip, COLLAB_ROLE_LABEL, DisciplineBadge, EmptyState, ErrorState, LoadMore, Skeleton, type Tone } from "../shared/ui/display";
 
@@ -16,6 +17,15 @@ const STATUS_META: Record<EventStatus, { label: string; tone: Tone }> = {
   rejected: { label: "Отклонено", tone: "danger" },
   completed: { label: "Завершено", tone: "accent" },
   cancelled: { label: "Отменено", tone: "danger" },
+};
+/** Подсказка «что дальше» в строке события — вместо голой даты, которая уже есть в листке календаря */
+const NEXT_STEP: Record<EventStatus, string> = {
+  draft: "Черновик: заполните чек-лист и отправьте на модерацию",
+  pending_review: "Ждёт проверки модератором — обычно до суток",
+  published: "Опубликовано: следите за заявками",
+  rejected: "Возвращено на доработку — откройте, чтобы увидеть замечания",
+  completed: "Завершено: загрузите протокол, если ещё не опубликован",
+  cancelled: "Отменено, участники уведомлены",
 };
 const FILTERS: Array<{ id: EventStatus | null; label: string }> = [
   { id: null, label: "Все" }, { id: "draft", label: "Черновики" }, { id: "pending_review", label: "На модерации" },
@@ -37,14 +47,9 @@ export default function OrganizerPage() {
   const items = createMemo(() => q.data?.pages.flatMap((p) => p.items) ?? []);
 
   return (
-    <div class="mx-auto flex w-full max-w-6xl flex-col gap-5 px-4 py-6">
-      <header class="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h1>Кабинет организатора</h1>
-          <p class="text-sm text-muted">Создавайте старты, стройте маршруты, принимайте заявки и публикуйте протоколы.</p>
-        </div>
-        <ButtonLink href="/organizer/events/new" variant="primary" icon="plus">Новое событие</ButtonLink>
-      </header>
+    <div class="mx-auto flex w-full max-w-6xl flex-col gap-6 px-4 py-5 md:py-8">
+      <PageHeader title="Кабинет организатора" description="Создавайте старты, стройте маршруты, принимайте заявки и публикуйте протоколы."
+        actions={<ButtonLink href="/organizer/events/new" variant="primary" icon="plus">Новое событие</ButtonLink>} />
 
       <div class="flex flex-wrap gap-2" role="group" aria-label="Фильтр по статусу">
         <For each={FILTERS}>{(f) => <Chip selected={status() === f.id} onToggle={() => setStatus(f.id)}>{f.label}</Chip>}</For>
@@ -63,24 +68,25 @@ export default function OrganizerPage() {
                   return (
                     <li>
                       <Card class="row-card flex flex-wrap items-center gap-4">
+                        {(() => { const l = dateLeafParts(ev.start_at); return <DateLeaf day={l.day} month={l.month} weekday={l.weekday} muted={ev.status === "completed" || ev.status === "cancelled"} />; })()}
                         <div class="min-w-0 flex-1">
-                          <div class="mb-1 flex flex-wrap items-center gap-2">
+                          <div class="mb-1 flex flex-wrap items-center gap-1.5">
                             <DisciplineBadge code={ev.discipline.code} title={ev.discipline.title} />
                             <Badge tone={st().tone}>{st().label}</Badge>
                             <Show when={ev.my_role !== "owner"}><Badge>{ROLE_LABEL[ev.my_role] ?? ev.my_role}</Badge></Show>
                           </div>
-                          <A href={`/organizer/events/${ev.id}`} class="row-link text-base font-semibold text-fg">{ev.title}</A>
-                          <p class="mt-0.5 text-sm text-muted">{formatDateTime(ev.start_at)}</p>
+                          <A href={`/organizer/events/${ev.id}`} class="row-link text-base font-bold text-fg no-underline hover:text-accent hover:no-underline">{ev.title}</A>
+                          <p class="mt-0.5 text-sm text-muted">{NEXT_STEP[ev.status]}</p>
                         </div>
-                        <div class="flex flex-wrap items-center gap-2 text-xs">
-                          <Badge tone="success" icon="users">Подтв.: {ev.counters.confirmed}</Badge>
-                          <Show when={ev.counters.pending > 0}><Badge tone="warning">На расс.: {ev.counters.pending}</Badge></Show>
-                          <Show when={ev.counters.waitlist > 0}><Badge>Ожидание: {ev.counters.waitlist}</Badge></Show>
+                        <div class="flex flex-wrap items-center gap-1.5 text-xs">
+                          <Badge tone="success" icon="users">{ev.counters.confirmed} подтв.</Badge>
+                          <Show when={ev.counters.pending > 0}><Badge tone="warning" icon="clock">{ev.counters.pending} ждут решения</Badge></Show>
+                          <Show when={ev.counters.waitlist > 0}><Badge icon="list">{ev.counters.waitlist} в ожидании</Badge></Show>
                         </div>
-                        <div class="flex items-center gap-2">
-                          <ButtonLink href={`/organizer/events/${ev.id}/route`} variant="secondary" size="sm" icon="map">Маршрут</ButtonLink>
+                        <div class="flex w-full items-center gap-2 sm:w-auto">
+                          <ButtonLink href={`/organizer/events/${ev.id}/route`} variant="secondary" size="sm" icon="map" class="flex-1 sm:flex-none">Маршрут</ButtonLink>
                           {/* Вся карточка ведёт в мастер события; «Управлять» дублирует это явно и остаётся кнопкой для клавиатуры */}
-                          <ButtonLink href={`/organizer/events/${ev.id}`} variant="primary" size="sm" icon="edit" aria-label={`Управлять: ${ev.title}`}>Управлять</ButtonLink>
+                          <ButtonLink href={`/organizer/events/${ev.id}`} variant="primary" size="sm" icon="edit" class="flex-1 sm:flex-none" aria-label={`Управлять: ${ev.title}`}>Управлять</ButtonLink>
                         </div>
                       </Card>
                     </li>
