@@ -8,6 +8,12 @@
 {
 	auto_https off
 	admin off
+	# Перед Caddy стоит общий Traefik (частная docker-сеть). Без trusted_proxies Caddy отбрасывает
+	# его X-Forwarded-For и подставляет IP Traefik — тогда uvicorn (--proxy-headers) видит у всех
+	# клиентов один адрес, и лимиты по IP (вход, регистрация, iCal) становятся общими на весь сайт.
+	servers {
+		trusted_proxies static private_ranges
+	}
 }
 
 :80 {
