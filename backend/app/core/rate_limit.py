@@ -72,6 +72,27 @@ def client_ip(request: Request) -> str:
     return request.client.host if request.client else "unknown"
 
 
+def request_identity(request: Request, *, by_user: bool) -> str:
+    """Ключ лимита: «u:<id>» по валидному Bearer-токену (если by_user), иначе IP клиента.
+
+    Токен разбирается здесь же: зависимости из `dependencies=[...]` выполняются раньше аутентификации
+    эндпоинта, поэтому request.state.user_id в этот момент ещё не заполнен.
+    """
+    if by_user:
+        if uid := getattr(request.state, "user_id", None):
+            return f"u:{uid}"
+        auth = request.headers.get("authorization", "")
+        if auth.lower().startswith("bearer "):
+            from app.core.config import get_settings
+            from app.core.security import decode_access_token
+
+            try:
+                return "u:" + decode_access_token(auth[7:].strip(), get_settings().jwt_keys).sub
+            except AppError:
+                pass  # невалидный токен — считаем по IP, ошибку выдаст зависимость аутентификации
+    return client_ip(request)
+
+
 def rate_limited(
     scope: str, limit: int, window_s: int = 60, *, by_user: bool = False,
 ) -> Callable[[Request, Response], Coroutine[Any, Any, None]]:
@@ -79,9 +100,7 @@ def rate_limited(
 
     async def dependency(request: Request, response: Response) -> None:
         cache: Cache = request.app.state.cache
-        ident = client_ip(request)
-        if by_user:
-            ident = getattr(request.state, "user_id", None) or ident
+        ident = request_identity(request, by_user=by_user)
         result = await sliding_window_hit(cache, f"{scope}:{ident}", limit, window_s)
         headers = result.headers()
         if not result.allowed:
@@ -136,16 +155,9 @@ async def global_rate_limit(request: Request, response: Response) -> None:
     if request.url.path in EXEMPT_PATHS:
         return
     from app.core.config import get_settings
-    from app.core.security import decode_access_token
 
     settings = get_settings()
-    ident = client_ip(request)
-    auth = request.headers.get("authorization", "")
-    if auth.lower().startswith("bearer "):
-        try:
-            ident = "u:" + decode_access_token(auth[7:], settings.jwt_keys).sub
-        except AppError:
-            pass  # невалидный токен — считаем по IP, ошибку выдаст зависимость аутентификации
+    ident = request_identity(request, by_user=True)
     result = await sliding_window_hit(request.app.state.cache, f"general:{ident}", settings.rl_general_per_min, 60)
     headers = result.headers()
     if not result.allowed:
