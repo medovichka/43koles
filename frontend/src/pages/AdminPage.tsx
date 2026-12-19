@@ -10,9 +10,17 @@ import type {
 
 /** Роли, назначаемые из веб-интерфейса: администраторов создают только через CLI (cli.py create-admin). */
 type AssignableRole = "athlete" | "organizer";
-import { formatDateTime } from "../shared/lib/format";
+import { dateLeafParts, formatDateTime } from "../shared/lib/format";
+import { DateLeaf, PageHeader, StatTile } from "../shared/ui/layout";
+
+const REJECT_REASONS = [
+  "Не указана точка старта или маршрут",
+  "Нет регламента и условий участия",
+  "Некорректные дата или время",
+  "Дубликат уже опубликованного события",
+];
 import { Button, ButtonLink } from "../shared/ui/button";
-import { Badge, Card, EmptyState, ErrorState, ROLE_LABEL, Skeleton } from "../shared/ui/display";
+import { Badge, Card, Chip, DisciplineBadge, EmptyState, ErrorState, ROLE_LABEL, Skeleton } from "../shared/ui/display";
 import { SelectField, TextArea, TextField } from "../shared/ui/fields";
 import { Dialog, Tabs } from "../shared/ui/overlays";
 import { DataTable, type Column } from "../shared/ui/table";
@@ -28,11 +36,12 @@ export default function AdminPage() {
   const [reason, setReason] = createSignal("");
 
   const eventsQ = createQuery(() => ({
-    queryKey: qk.admin.queue, enabled: tab() === "events",
+    // Очередь и заявки грузятся всегда: их счётчики видны на вкладках и в шапке, а не только внутри вкладки
+    queryKey: qk.admin.queue,
     queryFn: ({ signal }) => api.get<Page<OrganizerEventListItem>>("/admin/events", { query: { status: "pending_review", limit: 50 }, signal }),
   }));
   const appsQ = createQuery(() => ({
-    queryKey: qk.admin.applications("pending"), enabled: tab() === "applications",
+    queryKey: qk.admin.applications("pending"),
     queryFn: ({ signal }) => api.get<Page<OrganizerApplicationAdminOut>>("/admin/organizer-applications", { query: { status: "pending", limit: 50 }, signal }),
   }));
   const [userSearch, setUserSearch] = createSignal("");
@@ -149,8 +158,12 @@ export default function AdminPage() {
   ];
 
   return (
-    <div class="mx-auto flex w-full max-w-6xl flex-col gap-5 px-4 py-6">
-      <header><h1>Модерация и администрирование</h1></header>
+    <div class="mx-auto flex w-full max-w-6xl flex-col gap-6 px-4 py-5 md:py-8">
+      <PageHeader title="Модерация" description="Проверка событий перед публикацией, заявки организаторов, пользователи и журнал действий." />
+      <div class="grid grid-cols-2 gap-2 md:gap-3">
+        <StatTile label="Событий ждут проверки" icon="flag" tone={(eventsQ.data?.items.length ?? 0) > 0 ? "warning" : "success"} value={eventsQ.isPending ? "…" : String(eventsQ.data?.items.length ?? 0)} href="/admin?tab=events" />
+        <StatTile label="Заявок организаторов" icon="user" tone={(appsQ.data?.items.length ?? 0) > 0 ? "warning" : "success"} value={appsQ.isPending ? "…" : String(appsQ.data?.items.length ?? 0)} href="/admin?tab=applications" />
+      </div>
       <Tabs label="Разделы администрирования" value={tab()} onChange={(v) => setSp({ tab: v }, { replace: true })}
         items={[
           { value: "events", label: "События на модерации", icon: "flag", count: eventsQ.data?.items.length },
@@ -162,17 +175,21 @@ export default function AdminPage() {
           events: () => (
             <Show when={!eventsQ.isError} fallback={<ErrorState error={eventsQ.error} onRetry={() => void eventsQ.refetch()} />}>
               <Show when={!eventsQ.isPending} fallback={<Skeleton lines={4} />}>
-                <Show when={eventsQ.data?.items.length} fallback={<EmptyState icon="check-circle" title="Очередь модерации пуста" />}>
+                <Show when={eventsQ.data?.items.length} fallback={<EmptyState icon="check-circle" title="Очередь пуста" description="Все события проверены. Новые появятся здесь, когда организатор отправит их на модерацию." />}>
                   <ul class="flex flex-col gap-3">
                     <For each={eventsQ.data!.items}>
                       {(ev) => (
                         <li><Card class="row-card flex flex-wrap items-center gap-3">
+                          {(() => { const l = dateLeafParts(ev.start_at); return <DateLeaf day={l.day} month={l.month} weekday={l.weekday} />; })()}
                           <div class="min-w-0 flex-1">
-                            <A href={`/events/${ev.slug}`} class="row-link text-base font-semibold text-fg">{ev.title}</A>
-                            <p class="text-sm text-muted">{ev.discipline.title} · {formatDateTime(ev.start_at)}</p>
+                            <div class="mb-1"><DisciplineBadge code={ev.discipline.code} title={ev.discipline.title} /></div>
+                            <A href={`/events/${ev.slug}`} class="row-link text-base font-bold text-fg no-underline hover:text-accent hover:no-underline">{ev.title}</A>
+                            <p class="mt-0.5 text-sm text-muted">Старт {formatDateTime(ev.start_at)}</p>
                           </div>
-                          <Button size="sm" variant="primary" icon="check" onClick={() => void approveEvent(ev.id)}>Утвердить</Button>
-                          <Button size="sm" variant="danger" icon="x" onClick={() => setRejectTarget({ kind: "event", id: ev.id, title: ev.title })}>Отклонить</Button>
+                          <div class="flex w-full gap-2 sm:w-auto">
+                            <Button size="sm" variant="secondary" icon="x" class="flex-1 sm:flex-none" onClick={() => setRejectTarget({ kind: "event", id: ev.id, title: ev.title })}>Вернуть</Button>
+                            <Button size="sm" variant="primary" icon="check" class="flex-1 sm:flex-none" onClick={() => void approveEvent(ev.id)}>Опубликовать</Button>
+                          </div>
                         </Card></li>
                       )}
                     </For>
@@ -193,10 +210,10 @@ export default function AdminPage() {
                             <div><b>{a.user.last_name} {a.user.first_name}</b> <span class="text-sm text-muted">({a.user.email})</span></div>
                             <span class="text-xs text-muted">{formatDateTime(a.created_at)}</span>
                           </div>
-                          <p class="text-sm">{a.motivation}</p>
+                          <p class="rounded-xl bg-surface-2 p-3 text-sm">{a.motivation}</p>
                           <div class="flex gap-2">
-                            <Button size="sm" variant="primary" onClick={() => void approveApp(a.id)}>Одобрить</Button>
-                            <Button size="sm" variant="danger" onClick={() => setRejectTarget({ kind: "app", id: a.id, title: a.user.email })}>Отклонить</Button>
+                            <Button size="sm" variant="secondary" icon="x" onClick={() => setRejectTarget({ kind: "app", id: a.id, title: a.user.email })}>Отклонить</Button>
+                            <Button size="sm" variant="primary" icon="check" onClick={() => void approveApp(a.id)}>Выдать роль организатора</Button>
                           </div>
                         </Card></li>
                       )}
@@ -247,12 +264,18 @@ export default function AdminPage() {
         </form>
       </Dialog>
 
-      <Dialog open={!!rejectTarget()} onOpenChange={(o) => !o && setRejectTarget(null)} title={`Отклонить: ${rejectTarget()?.title ?? ""}`} size="sm">
+      <Dialog open={!!rejectTarget()} onOpenChange={(o) => !o && setRejectTarget(null)} title={rejectTarget()?.kind === "event" ? "Вернуть событие на доработку" : "Отклонить заявку"} description={rejectTarget()?.title} size="sm">
         <form class="flex flex-col gap-4" onSubmit={confirmReject}>
-          <TextArea label="Причина отклонения" required rows={3} value={reason()} onInput={setReason} />
+          {/* Частые причины одним нажатием — организатор получает понятное замечание, модератор не печатает одно и то же */}
+          <Show when={rejectTarget()?.kind === "event"}>
+            <div class="flex flex-wrap gap-2" role="group" aria-label="Частые причины">
+              <For each={REJECT_REASONS}>{(r) => <Chip selected={reason() === r} onToggle={() => setReason(r)}>{r}</Chip>}</For>
+            </div>
+          </Show>
+          <TextArea label="Причина (увидит организатор)" required rows={3} value={reason()} onInput={setReason} />
           <div class="flex justify-end gap-2">
             <Button variant="ghost" onClick={() => setRejectTarget(null)}>Отмена</Button>
-            <Button type="submit" variant="danger">Отклонить</Button>
+            <Button type="submit" variant="danger">{rejectTarget()?.kind === "event" ? "Вернуть на доработку" : "Отклонить заявку"}</Button>
           </div>
         </form>
       </Dialog>
