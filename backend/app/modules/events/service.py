@@ -269,7 +269,9 @@ class EventsService:
 
     @staticmethod
     def _same(a: Any, b: Any) -> bool:
-        return (a.isoformat() == b.isoformat()) if isinstance(a, datetime) and isinstance(b, datetime) else bool(a == b)
+        # Моменты времени сравниваются по значению: «10:00+03:00» из формы и «07:00+00:00» из БД — одно и то же,
+        # иначе неизменённая дата считалась правкой (критическое поле → аудит, рассылка «событие изменено»).
+        return bool(a == b)
 
     async def update(self, principal: Principal, event_id: uuid.UUID, patch: EventUpdateIn, ip: str | None) -> OrganizerEventOut:
         row = await self._load_for(principal, event_id, Cap.EDIT, lock=True)
