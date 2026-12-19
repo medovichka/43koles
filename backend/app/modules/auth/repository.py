@@ -45,6 +45,18 @@ class AuthRepository:
                    RefreshToken.expires_at > utcnow()))
         return {h: str(u) for h, u in rows.all()}
 
+    async def live_session_owner(self, token_hash: str, now: datetime) -> uuid.UUID | None:
+        """Владелец сессии, если в семье предъявленного токена есть живой (не отозван, не истёк) refresh-токен.
+
+        Семья, а не сам токен: вкладка могла прислать cookie за миг до того, как соседняя её ротировала.
+        """
+        return (await self.session.execute(text("""
+            SELECT t.user_id FROM refresh_tokens t
+             WHERE t.token_hash = :h
+               AND EXISTS (SELECT 1 FROM refresh_tokens x
+                            WHERE x.family_id = t.family_id AND x.revoked_at IS NULL AND x.expires_at > :now)"""),
+            {"h": token_hash, "now": now})).scalar_one_or_none()
+
     async def family_of(self, token_hash: str) -> uuid.UUID | None:
         return (await self.session.execute(
             select(RefreshToken.family_id).where(RefreshToken.token_hash == token_hash))).scalar_one_or_none()
