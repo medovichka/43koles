@@ -34,7 +34,7 @@ const align = { left: "text-left", right: "text-right", center: "text-center" };
 export function DataTable<T>(props: DataTableProps<T>) {
   return (
     <Show when={props.rows.length > 0} fallback={props.empty}>
-      <div role="region" aria-label={props.caption} tabindex="0" class={cn("scroll-thin table-scroll overflow-x-auto rounded-xl border border-border", props.class)}>
+      <div role="region" aria-label={props.caption} tabindex="0" class={cn("scroll-thin table-scroll overflow-x-auto rounded-2xl border border-border/70", props.class)}>
         <table class="table-split w-full min-w-max text-sm">
           <caption class="visually-hidden">{props.caption}</caption>
           <thead class="text-xs uppercase tracking-wide text-muted">
@@ -44,12 +44,12 @@ export function DataTable<T>(props: DataTableProps<T>) {
               </For>
             </tr>
           </thead>
-          <tbody class="border-t border-border">
+          <tbody>
             <For each={props.rows}>
               {(row, i) => (
-                <tr class={cn("bg-surface hover:bg-surface-2/60", props.rowClass?.(row))}>
+                <tr class={cn("bg-surface transition-colors hover:bg-surface-2/50", props.rowClass?.(row))}>
                   <For each={props.columns}>
-                    {(c) => <td class={cn("border-b border-border", props.dense ? "px-3 py-1.5" : "px-3 py-2.5", align[c.align ?? "left"], c.hideBelow && hide[c.hideBelow], c.class)}>{c.cell(row, i())}</td>}
+                    {(c) => <td class={cn("border-b border-border/60", props.dense ? "px-3 py-1.5" : "px-3 py-2.5", align[c.align ?? "left"], c.hideBelow && hide[c.hideBelow], c.class)}>{c.cell(row, i())}</td>}
                   </For>
                 </tr>
               )}

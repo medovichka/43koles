@@ -38,7 +38,7 @@ export function FileDropzone(props: FileDropzoneProps) {
     <div class="flex flex-col gap-1.5">
       <label
         for={id}
-        class={cn("flex min-h-[132px] cursor-pointer flex-col items-center justify-center gap-2 rounded-xl border-2 border-dashed px-4 py-6 text-center transition-colors focus-within:border-accent",
+        class={cn("flex min-h-[132px] cursor-pointer flex-col items-center justify-center gap-2 rounded-2xl border-2 border-dashed px-4 py-6 text-center transition-colors focus-within:border-accent",
           over() ? "border-accent bg-accent-soft" : "border-border-strong bg-surface hover:bg-surface-2", props.error && "border-danger")}
         onDragOver={(e) => { e.preventDefault(); setOver(true); }} onDragLeave={() => setOver(false)}
         onDrop={(e) => { e.preventDefault(); setOver(false); accept(e.dataTransfer?.files?.[0]); }}

@@ -39,7 +39,7 @@ export function ToastRegion() {
   onCleanup(() => { for (const t of timers.values()) clearTimeout(t); timers.clear(); });
   return (
     <Portal>
-      <div class="pointer-events-none fixed inset-x-0 bottom-0 z-[60] flex flex-col items-center gap-2 p-4 pb-[max(1rem,env(safe-area-inset-bottom))] md:items-end">
+      <div class="pointer-events-none fixed inset-x-0 bottom-0 z-[60] flex flex-col items-center gap-2 p-4 pb-[calc(4.5rem+env(safe-area-inset-bottom))] md:items-end md:pb-4">
         <div aria-live="polite" aria-atomic="false" class="contents">
           <For each={items().filter((t) => t.tone !== "error")}>{(t) => <ToastView item={t} role="status" />}</For>
         </div>
@@ -53,7 +53,7 @@ export function ToastRegion() {
 
 function ToastView(props: { item: ToastItem; role: "status" | "alert" }) {
   return (
-    <div role={props.role} class={cn("pointer-events-auto flex w-full max-w-md items-start gap-3 rounded-xl border bg-surface px-4 py-3 shadow-card animate-slide-up", TONE[props.item.tone])}>
+    <div role={props.role} class={cn("pointer-events-auto flex w-full max-w-md items-start gap-3 rounded-2xl border bg-surface px-4 py-3 shadow-pop animate-slide-up", TONE[props.item.tone])}>
       <Icon name={ICON[props.item.tone]} size={20} class="mt-0.5" />
       <p class="flex-1 text-sm text-fg">{props.item.message}</p>
       <Show when={props.item.action}>
