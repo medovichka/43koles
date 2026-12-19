@@ -5,7 +5,7 @@ import { DataTable, type Column } from "../../shared/ui/table";
 import { useStatsQuery } from "./api";
 
 const MONTHS = ["Янв", "Фев", "Мар", "Апр", "Май", "Июн", "Июл", "Авг", "Сен", "Окт", "Ноя", "Дек"];
-const Kpi = (p: { label: string; value: string }) => <div class="rounded-xl bg-surface-2 px-4 py-3"><dt class="text-xs text-muted">{p.label}</dt><dd class="text-2xl font-bold tabular-nums">{p.value}</dd></div>;
+const Kpi = (p: { label: string; value: string }) => <div class="rounded-2xl border border-border/70 bg-surface px-4 py-3.5"><dt class="text-xs font-semibold uppercase tracking-wide text-muted">{p.label}</dt><dd class="mt-1 text-2xl font-extrabold tabular-nums">{p.value}</dd></div>;
 
 export function StatsTab() {
   const [year, setYear] = createSignal<number | null>(null);
@@ -40,7 +40,7 @@ export function StatsTab() {
                     <For each={s().monthly}>{(m) => {
                       const h = () => (m.km / maxKm()) * 100;
                       return (<g transform={`translate(${(m.month - 1) * 30 + 4}, 0)`}>
-                        <rect x="0" y={110 - h()} width="22" height={Math.max(h(), m.km > 0 ? 2 : 0)} rx="3" fill="rgb(var(--accent))" />
+                        <rect x="0" y={110 - h()} width="22" height={Math.max(h(), m.km > 0 ? 2 : 0)} rx="6" fill="rgb(var(--accent))" />
                         <text x="11" y="128" text-anchor="middle" font-size="9" fill="rgb(var(--muted))">{MONTHS[m.month - 1]}</text>
                         <Show when={m.km > 0}><text x="11" y={104 - h()} text-anchor="middle" font-size="9" fill="rgb(var(--fg))">{Math.round(m.km)}</text></Show>
                       </g>);

@@ -4,8 +4,9 @@ import { useQueryClient } from "@tanstack/solid-query";
 import { api } from "../../shared/api/session";
 import { qk } from "../../shared/api/keys";
 import type { MyRegistrationItem, RegistrationStatus } from "../../shared/api/types";
-import { formatDateTime } from "../../shared/lib/format";
-import { Button } from "../../shared/ui/button";
+import { dateLeafParts, formatDateTime } from "../../shared/lib/format";
+import { DateLeaf } from "../../shared/ui/layout";
+import { Button, ButtonLink } from "../../shared/ui/button";
 import { Badge, Card, Chip, EmptyState, ErrorState, LoadMore, Skeleton, type Tone } from "../../shared/ui/display";
 import { ConfirmDialog } from "../../shared/ui/overlays";
 import { toast } from "../../shared/ui/toast";
@@ -45,14 +46,16 @@ export function RegistrationsTab() {
       <div class="flex flex-wrap gap-2" role="group" aria-label="Фильтр по статусу"><For each={FILTERS}>{(f) => <Chip selected={status() === f.id} onToggle={() => setStatus(f.id)}>{f.label}</Chip>}</For></div>
       <Show when={!q.isError} fallback={<ErrorState error={q.error} onRetry={() => void q.refetch()} />}>
         <Show when={!q.isPending} fallback={<Skeleton lines={4} />}>
-          <Show when={items().length} fallback={<EmptyState icon="calendar" title="Заявок пока нет" description="Выберите событие в календаре и запишитесь на старт." action={<A href="/" class="font-medium">К календарю →</A>} />}>
+          <Show when={items().length} fallback={<EmptyState icon="calendar" title="Заявок пока нет" description="Выберите событие в календаре и запишитесь на старт." action={<ButtonLink href="/" variant="primary" icon="calendar">Найти старт</ButtonLink>} />}>
             <ul class="flex flex-col gap-3">
               <For each={items()}>
                 {(r) => (
-                  <li><Card class="flex flex-wrap items-center gap-3">
+                  <li><Card class="row-card flex flex-wrap items-center gap-4">
+                    {(() => { const l = dateLeafParts(r.event.start_at, r.event.timezone); return <DateLeaf day={l.day} month={l.month} weekday={l.weekday} muted={r.event.phase === "finished"} />; })()}
                     <div class="min-w-0 flex-1">
-                      <A href={`/events/${r.event.slug}`} class="text-base font-semibold text-fg">{r.event.title}</A>
-                      <p class="text-sm text-muted">{formatDateTime(r.event.start_at, r.event.timezone, { weekday: true })} · {r.distance_title}{r.bib_number ? ` · №${r.bib_number}` : ""}</p>
+                      <A href={`/events/${r.event.slug}`} class="row-link text-base font-bold text-fg no-underline hover:text-accent hover:no-underline">{r.event.title}</A>
+                      <p class="mt-0.5 text-sm text-muted">{formatDateTime(r.event.start_at, r.event.timezone, { weekday: true })} · {r.distance_title}</p>
+                      <Show when={r.bib_number}><p class="mt-1 text-sm font-bold">Стартовый номер {r.bib_number}</p></Show>
                     </div>
                     <Badge tone={STATUS[r.status].tone}>{STATUS[r.status].text}{r.status === "waitlist" && r.waitlist_position ? ` №${r.waitlist_position}` : ""}</Badge>
                     <Show when={canCancel(r)}><Button size="sm" variant="secondary" onClick={() => setToCancel(r)}>Отменить</Button></Show>
