@@ -12,6 +12,15 @@ from app.core.db import get_sessionmaker
 from app.modules.notifications.policy import SettingRow
 
 
+def in_app_columns(rows: list[dict[str, Any]]) -> dict[str, list[Any]]:
+    """Строки in-app уведомлений → столбцы для одного INSERT … SELECT unnest(...) (порядок строк сохраняется)."""
+    return {
+        "ids": [r["id"] for r in rows], "user_ids": [r["user_id"] for r in rows], "types": [r["type"] for r in rows],
+        "titles": [r["title"] for r in rows], "bodies": [r["body"] for r in rows], "links": [r["link"] for r in rows],
+        "dedups": [r["dedup"] for r in rows],
+    }
+
+
 class NotificationRepository:
     def __init__(self, session: AsyncSession) -> None:
         self.session = session
@@ -67,10 +76,14 @@ class NotificationRepository:
         """Возвращает получателей, которым уведомление действительно записано (дубликаты по dedup_key пропущены)."""
         if not rows:
             return set()
+        # Один INSERT … SELECT unnest(...): список параметров в execute() — это executemany, а у него
+        # RETURNING не возвращает строк (ResourceClosedError при ≥ 2 получателях → 500 на публикации протокола).
         res = await self.session.execute(text("""
             INSERT INTO in_app_notifications (id, user_id, type, title, body, link_url, dedup_key)
-            VALUES (:id, :user_id, :type, :title, :body, :link, :dedup) ON CONFLICT (dedup_key) DO NOTHING
-            RETURNING user_id"""), rows)
+            SELECT * FROM unnest(CAST(:ids AS uuid[]), CAST(:user_ids AS uuid[]), CAST(:types AS text[]),
+                                 CAST(:titles AS text[]), CAST(:bodies AS text[]), CAST(:links AS text[]), CAST(:dedups AS text[]))
+            ON CONFLICT (dedup_key) DO NOTHING
+            RETURNING user_id"""), in_app_columns(rows))
         return {r[0] for r in res.all()}
 
     async def claim_batch(self, limit: int) -> list[dict[str, Any]]:

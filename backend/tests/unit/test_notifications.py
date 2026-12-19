@@ -65,3 +65,33 @@ def test_vk_error_classification(code, kind):
 
 def test_essential_types_exist():
     assert ESSENTIAL <= set(CATALOG)
+
+
+# ── insert_in_app: один INSERT … unnest вместо executemany ──
+def test_in_app_insert_is_single_statement_not_executemany() -> None:
+    """Регресс: список параметров в execute() — executemany, у него RETURNING не возвращает строк
+    (ResourceClosedError → 500 при публикации протокола для ≥ 2 участников)."""
+    import asyncio
+    import uuid as _uuid
+
+    from app.modules.notifications.repository import NotificationRepository, in_app_columns
+
+    rows = [{"id": _uuid.uuid4(), "user_id": _uuid.uuid4(), "type": "results_published", "title": f"t{i}", "body": None,
+             "link": "/events/x", "dedup": f"k{i}"} for i in range(3)]
+    cols = in_app_columns(rows)
+    assert cols["user_ids"] == [r["user_id"] for r in rows] and cols["dedups"] == ["k0", "k1", "k2"]
+
+    calls: list[object] = []
+
+    class _Res:
+        def all(self) -> list[tuple[object]]:
+            return [(r["user_id"],) for r in rows[:2]]   # третий — дубликат по dedup_key
+
+    class _Session:
+        async def execute(self, _stmt: object, params: object) -> _Res:
+            calls.append(params)
+            return _Res()
+
+    got = asyncio.run(NotificationRepository(_Session()).insert_in_app(rows))  # type: ignore[arg-type]
+    assert len(calls) == 1 and isinstance(calls[0], dict), "параметры должны идти одним словарём, не списком"
+    assert got == {rows[0]["user_id"], rows[1]["user_id"]}
