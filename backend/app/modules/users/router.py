@@ -33,7 +33,7 @@ async def patch_me(body: UserUpdate, user: CurrentUser, svc: Svc) -> UserOut:
 @router.delete("/me", status_code=204, summary="Удаление аккаунта с обезличиванием (152-ФЗ)")
 async def delete_me(body: DeleteAccountIn, request: Request, user: CurrentUser, svc: Svc, settings: SettingsDep,
                     sessions_cookie: Annotated[str | None, Cookie(alias="kolesa_sessions")] = None) -> Response:
-    from app.modules.auth.router import clear_session_cookies   # лениво: auth.router импортирует users.service
+    from app.modules.auth.router import clear_session_cookies  # лениво: auth.router импортирует users.service
 
     await svc.delete_account(user.id, body.password, body.anonymize_results, client_ip(request))
     resp = Response(status_code=204)
