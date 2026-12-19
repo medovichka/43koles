@@ -26,6 +26,7 @@ from app.modules.users.schemas import (
 log = logging.getLogger(__name__)
 AUTH_STATE_TTL = 60
 STATS_TTL = 600
+NON_NULLABLE_PROFILE = ("last_name", "first_name", "profile_public")   # NOT NULL в users: null → 422, а не 500
 
 
 def auth_key(user_id: uuid.UUID | str) -> str:
@@ -83,7 +84,7 @@ class UsersService:
 
     async def update_me(self, user_id: uuid.UUID, patch: dict[str, Any]) -> UserOut:
         user = await self._get_active(user_id)
-        for field in ("last_name", "first_name"):
+        for field in NON_NULLABLE_PROFILE:
             if field in patch and patch[field] is None:
                 raise AppError("validation_error", "Поле нельзя очистить",
                                errors=[{"field": field, "code": "required", "message": "Обязательное поле"}])

@@ -146,3 +146,16 @@ def test_route_visibility():
     assert can_see_waypoints(OWNER, OWNER.id) and can_see_waypoints(ADMIN, OWNER.id)
     assert can_see_waypoints(STRANGER, OWNER.id) and can_see_waypoints(None, OWNER.id)
     assert can_revise_route(OWNER, OWNER.id) and can_revise_route(ADMIN, OWNER.id) and not can_revise_route(STRANGER, OWNER.id)
+
+
+def test_unchanged_instant_in_other_offset_is_not_an_edit():
+    # Форма шлёт время в поясе события (+03:00), БД возвращает UTC: это не изменение критического поля.
+    from datetime import UTC, datetime, timedelta, timezone
+
+    from app.modules.events.service import EventsService
+
+    utc = datetime(2027, 5, 1, 7, 0, tzinfo=UTC)
+    msk = datetime(2027, 5, 1, 10, 0, tzinfo=timezone(timedelta(hours=3)))
+    assert EventsService._same(utc, msk)
+    assert not EventsService._same(utc, msk + timedelta(minutes=1))
+    assert EventsService._same(None, None) and not EventsService._same(None, utc)

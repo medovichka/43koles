@@ -38,6 +38,7 @@ def _get_pub_redis():  # noqa: ANN202
     if _pub_client is None:
         from redis.asyncio import Redis
 
+        from app.core.config import get_settings
 
         _pub_client = Redis.from_url(get_settings().valkey_url, decode_responses=True, socket_timeout=1.0)
     return _pub_client

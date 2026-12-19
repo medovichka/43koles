@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, File, Query, Request, UploadFile
+from fastapi import APIRouter, Cookie, Depends, File, Query, Request, UploadFile
 from fastapi.responses import Response
 
 from app.api_deps import CacheDep, CurrentUser, FilesDep, SessionDep, SettingsDep, client_ip
@@ -31,11 +31,15 @@ async def patch_me(body: UserUpdate, user: CurrentUser, svc: Svc) -> UserOut:
 
 
 @router.delete("/me", status_code=204, summary="Удаление аккаунта с обезличиванием (152-ФЗ)")
-async def delete_me(body: DeleteAccountIn, request: Request, user: CurrentUser, svc: Svc) -> Response:
+async def delete_me(body: DeleteAccountIn, request: Request, user: CurrentUser, svc: Svc, settings: SettingsDep,
+                    sessions_cookie: Annotated[str | None, Cookie(alias="kolesa_sessions")] = None) -> Response:
+    from app.modules.auth.router import clear_session_cookies   # лениво: auth.router импортирует users.service
+
     await svc.delete_account(user.id, body.password, body.anonymize_results, client_ip(request))
     resp = Response(status_code=204)
-    resp.delete_cookie("kolesa_refresh", path="/api/v1/auth")
-    resp.delete_cookie("kolesa_csrf", path="/")
+    # Те же атрибуты (domain/path), что при установке: иначе при K43_COOKIE_DOMAIN cookie не удаляются;
+    # удалённый аккаунт убирается и из списка сохранённых для переключения.
+    clear_session_cookies(resp, settings, remove_user_id=str(user.id), sessions_cookie=sessions_cookie)
     return resp
 
 

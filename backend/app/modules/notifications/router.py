@@ -47,11 +47,14 @@ async def read(body: MarkReadIn, user: CurrentUser, svc: Svc) -> Response:
 
 
 @router.get("/notifications/stream", summary="Реал-тайм поток In-App уведомлений (SSE)")
-async def notifications_stream(request: Request, user: CurrentUser, settings: SettingsDep) -> StreamingResponse:
+async def notifications_stream(request: Request, user: CurrentUser, settings: SettingsDep, session: SessionDep) -> StreamingResponse:
     """SSE-канал: сигнал «есть новое уведомление» → клиент инвалидирует ленту.
 
     Сессия БД здесь не удерживается: открыто только соединение с Valkey Pub/Sub (канал пользователя).
+    Зависимость-сессия (та же, что использовала аутентификация) закрывается до начала потока: иначе
+    yield-зависимость держала бы соединение пула «idle in transaction» всё время жизни SSE.
     """
+    await session.close()
 
     async def events():  # noqa: ANN202
         client = Redis.from_url(settings.valkey_url, decode_responses=True, socket_timeout=None, health_check_interval=30)

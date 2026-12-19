@@ -89,16 +89,23 @@ class AuthService:
             kid=s.jwt_kid, ttl_seconds=s.access_ttl_minutes * 60)
         return IssuedSession(access, s.access_ttl_minutes * 60, raw, new_csrf_token(), await self.users.to_out(user))
 
-    async def extend_access(self, token: str) -> SessionOut:
+    async def extend_access(self, token: str, raw_refresh: str | None) -> SessionOut:
         """Продление access-токена без ротации refresh: перезагрузка страницы (F5) не тратит refresh-токен.
 
         Мобильный браузер может отправить два параллельных /auth/refresh с одной cookie — ротация с
         детекцией кражи считает это повторным использованием и отзывает всю семью сессий. Поэтому
         восстановление при загрузке идёт сюда: подпись проверяется, срок не важен (клиент мог проспать),
         а актуальность версии, блокировка и удаление — по auth_state, как у обычного access-токена.
+
+        Продлевается только токен живой сессии: refresh-cookie этого же пользователя должна принадлежать
+        неотозванной семье. Иначе утёкший (пусть и давно истёкший) access-токен продлевался бы бессрочно —
+        даже после выхода с устройства и истечения refresh-сессии.
         """
         claims = decode_access_token(token, self.settings.jwt_keys, verify_exp=False)
         user_id = uuid.UUID(claims.sub)
+        owner = await self.repo.live_session_owner(sha256_hex(raw_refresh), utcnow()) if raw_refresh else None
+        if owner is None or owner != user_id:
+            raise AppError("token_revoked", "Сессия завершена — войдите заново")
         state = await get_auth_state(self.session, self.cache, user_id)
         if state is None or state["deleted"]:
             raise AppError("token_revoked", "Учётная запись не найдена")
