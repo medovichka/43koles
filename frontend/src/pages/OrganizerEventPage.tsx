@@ -14,14 +14,20 @@ import { DateTimeField } from "../features/organizer/DateTimeField";
 import { BASIC_FIELD_ORDER, eventFormErrors, hasValue, isoToParts, parseRuDate, parseRuTime, serverErrors, toIso, type FormErrors } from "../features/organizer/event-form";
 import { useDictionaries } from "../features/events-board/api";
 import { STATUS_LABEL } from "../features/results/format";
-import { Button, ButtonLink } from "../shared/ui/button";
-import { Badge, Card, Chip, COLLAB_ROLE_LABEL, EmptyState, ErrorState, EVENT_STATUS_LABEL, REG_STATUS_LABEL, Skeleton } from "../shared/ui/display";
+import { Button, ButtonLink, IconButton } from "../shared/ui/button";
+import { PageHeader, StatTile } from "../shared/ui/layout";
+import { cn } from "../shared/ui/cn";
+import { Alert, Badge, Card, Chip, COLLAB_ROLE_LABEL, EmptyState, ErrorState, EVENT_STATUS_LABEL, ProgressBar, REG_STATUS_LABEL, Skeleton, type Tone } from "../shared/ui/display";
 import { FileDropzone } from "../shared/ui/dropzone";
 import { Checkbox, FieldShell, SelectField, TextArea, TextField, errorProps, inputClass } from "../shared/ui/fields";
 import { Icon } from "../shared/ui/icon";
 import { Dialog, Tabs } from "../shared/ui/overlays";
 import { DataTable, type Column } from "../shared/ui/table";
 import { toast } from "../shared/ui/toast";
+
+const STATUS_TONE: Record<OrganizerEventOut["status"], Tone> = {
+  draft: "neutral", pending_review: "warning", published: "success", rejected: "danger", completed: "accent", cancelled: "danger",
+};
 
 interface DistRow { id?: string; title: string; route_id: string; capacity: string; time_limit_minutes: string }
 
@@ -375,33 +381,76 @@ export default function OrganizerEventPage() {
     ...(routesQ.data?.items ?? []).map((r) => ({ value: r.id, label: `${r.name} (${formatKm(r.distance_km, 1)})` })),
   ]);
 
+  /** Пункты чек-листа публикации (те же условия, что проверяет сервер при submit, — плюс маршрут и описание как рекомендация) */
+  const readiness = createMemo(() => {
+    const e = evQuery.data;
+    if (!e) return [];
+    const tabHref = (t: string) => `/organizer/events/${e.id}?tab=${t}`;
+    return [
+      { label: "Название и дата старта в будущем", ok: !!e.title && !!e.start_at && new Date(e.start_at).getTime() > Date.now(), href: tabHref("basic") },
+      { label: "Точка старта (первая точка маршрута)", ok: !!e.start_point, href: `/organizer/events/${e.id}/route` },
+      { label: "Хотя бы одна дистанция", ok: e.distances.length > 0, href: tabHref("distances") },
+      { label: "Маршрут у каждой дистанции", ok: e.distances.length > 0 && e.distances.every((d) => d.route_id), href: tabHref("distances") },
+      { label: "Описание и регламент", ok: e.description_md.trim().length > 0, href: tabHref("basic") },
+      { label: "Ссылка на внешнюю регистрацию", ok: e.registration_mode !== "external" || !!e.external_url, href: tabHref("basic") },
+    ];
+  });
+  const readyCount = () => readiness().filter((r) => r.ok).length;
+  /** Обязательные для отправки пункты; маршрут и описание — рекомендации, не блокируют */
+  const readyAll = () => readiness().filter((_, i) => i !== 3 && i !== 4).every((r) => r.ok);
+
   return (
-    <div class="mx-auto flex w-full max-w-6xl flex-col gap-5 px-4 py-6">
+    <div class="mx-auto flex w-full max-w-6xl flex-col gap-6 px-4 py-5 md:py-8">
       <Show when={!isNew() && evQuery.isError}><ErrorState error={evQuery.error} onRetry={() => void evQuery.refetch()} /></Show>
       <Show when={isNew() || evQuery.data} fallback={<Show when={!isNew()}><Skeleton lines={6} /></Show>}>
-        <header class="flex flex-wrap items-center justify-between gap-3">
-          <div>
-            <h1>{isNew() ? "Новое событие" : evQuery.data!.title}</h1>
-            <Show when={evQuery.data}>
-              {(e) => (
-                <div class="mt-1 flex flex-wrap items-center gap-2">
-                  <Badge>{EVENT_STATUS_LABEL[e().status]}</Badge>
-                  <Show when={e().rejection_reason}><Badge tone="danger">Отклонено: {e().rejection_reason}</Badge></Show>
-                </div>
-              )}
-            </Show>
+        <PageHeader crumbs={[{ href: "/organizer", label: "Кабинет организатора" }, { label: isNew() ? "Новое событие" : evQuery.data!.title }]}
+          title={isNew() ? "Новое событие" : evQuery.data!.title}
+          description={isNew() ? "Заполните основное и сохраните черновик — затем добавите маршрут, дистанции и отправите на модерацию." : undefined}
+          eyebrow={<Show when={evQuery.data}>{(e) => <Badge tone={STATUS_TONE[e().status]}>{EVENT_STATUS_LABEL[e().status]}</Badge>}</Show>}
+          actions={<Show when={evQuery.data}>
+            {(e) => (<>
+              <ButtonLink href={`/organizer/events/${e().id}/route`} variant="secondary" icon="map">Маршрут</ButtonLink>
+              <Show when={e().status === "published"}><ButtonLink href={`/events/${e().slug}`} variant="secondary" icon="external">Страница события</ButtonLink></Show>
+              <Show when={e().status === "published"}><Button variant="danger" onClick={() => setCancelOpen(true)}>Отменить</Button></Show>
+            </>)}
+          </Show>} />
+
+        <Show when={evQuery.data?.rejection_reason && evQuery.data?.status === "rejected"}>
+          <Alert tone="danger" title="Модератор вернул событие на доработку">{evQuery.data!.rejection_reason} Исправьте замечания и отправьте снова.</Alert>
+        </Show>
+
+        {/* Чек-лист публикации: что готово и чего не хватает, ДО нажатия «На модерацию» */}
+        <Show when={evQuery.data && (evQuery.data.status === "draft" || evQuery.data.status === "rejected")}>
+          <Card class="flex flex-col gap-4 md:flex-row md:items-center">
+            <div class="min-w-0 flex-1">
+              <h2 class="text-lg">Готовность к публикации</h2>
+              <p class="mt-0.5 text-sm text-muted">{readyCount()} из {readiness().length} — {readyAll() ? "можно отправлять на модерацию" : "заполните оставшиеся пункты"}</p>
+              <ProgressBar class="mt-3" value={readyCount()} max={readiness().length} label="Готовность события" tone={readyAll() ? "success" : "accent"} />
+              <ul class="mt-4 grid gap-2 sm:grid-cols-2">
+                <For each={readiness()}>
+                  {(r) => (
+                    <li class="flex items-center gap-2 text-sm">
+                      <span class={cn("flex h-6 w-6 shrink-0 items-center justify-center rounded-full", r.ok ? "bg-success/15 text-success" : "bg-surface-2 text-muted")}><Icon name={r.ok ? "check" : "minus"} size={14} /></span>
+                      <Show when={!r.ok && r.href} fallback={<span class={r.ok ? "text-fg" : "text-muted"}>{r.label}</span>}>
+                        <A href={r.href!} class="font-semibold">{r.label}</A>
+                      </Show>
+                    </li>
+                  )}
+                </For>
+              </ul>
+            </div>
+            <Button variant="primary" size="lg" icon="check" loading={submitBusy()} disabled={!readyAll()} onClick={() => void submitForReview()} class="md:self-center">На модерацию</Button>
+          </Card>
+        </Show>
+
+        <Show when={evQuery.data && evQuery.data.status !== "draft" && evQuery.data.status !== "rejected"}>
+          <div class="grid grid-cols-2 gap-2 md:grid-cols-4 md:gap-3">
+            <StatTile label="Подтверждено" icon="users" tone="success" value={String(evQuery.data!.counters.confirmed)} href="?tab=registrations" />
+            <StatTile label="На рассмотрении" icon="clock" tone={evQuery.data!.counters.pending > 0 ? "warning" : "default"} value={String(evQuery.data!.counters.pending)} href="?tab=registrations" />
+            <StatTile label="Лист ожидания" icon="list" value={String(evQuery.data!.counters.waitlist)} href="?tab=registrations" />
+            <StatTile label="Старт" icon="calendar" value={formatDateTime(evQuery.data!.start_at, evQuery.data!.timezone).split(",")[0] ?? ""} />
           </div>
-          <Show when={evQuery.data}>
-            {(e) => (
-              <div class="flex flex-wrap gap-2">
-                <ButtonLink href={`/organizer/events/${e().id}/route`} variant="secondary" icon="map">Редактор маршрута</ButtonLink>
-                <Show when={e().status === "published"}><ButtonLink href={`/events/${e().slug}`} variant="secondary" icon="external">Открыть страницу</ButtonLink></Show>
-                <Show when={e().status === "draft" || e().status === "rejected"}><Button variant="primary" icon="check" loading={submitBusy()} onClick={() => void submitForReview()}>На модерацию</Button></Show>
-                <Show when={e().status === "published"}><Button variant="danger" onClick={() => setCancelOpen(true)}>Отменить событие</Button></Show>
-              </div>
-            )}
-          </Show>
-        </header>
+        </Show>
 
         <Tabs label="Разделы события" value={isNew() ? "basic" : tab()} onChange={(v) => setSp({ tab: v }, { replace: true })}
           items={[
@@ -512,13 +561,16 @@ export default function OrganizerEventPage() {
               <Card class="flex flex-col gap-4">
                 <For each={dists()}>
                   {(d, idx) => (
-                    <div class="grid gap-3 rounded-xl border border-border p-3 sm:grid-cols-5">
+                    <div class="grid gap-3 rounded-2xl border border-border/70 bg-bg/40 p-4 sm:grid-cols-5">
+                      <div class="flex items-center justify-between sm:col-span-5">
+                        <span class="text-sm font-bold">Дистанция {idx() + 1}</span>
+                        <Show when={dists().length > 1}><IconButton icon="trash" label={`Удалить дистанцию ${idx() + 1}`} class="h-9 w-9 min-h-0 min-w-0 text-danger" onClick={() => setDists((xs) => xs.filter((_, i) => i !== idx()))} /></Show>
+                      </div>
                       <TextField label="Название" class="sm:col-span-2" value={d.title} onInput={(v) => setDists((xs) => xs.map((x, i) => (i === idx() ? { ...x, title: v } : x)))} />
                       <SelectField label="Маршрут" value={d.route_id} options={routeOptions()} onChange={(v) => setDists((xs) => xs.map((x, i) => (i === idx() ? { ...x, route_id: v } : x)))} />
                       <TextField label="Лимит мест" type="number" value={d.capacity} onInput={(v) => setDists((xs) => xs.map((x, i) => (i === idx() ? { ...x, capacity: v } : x)))} />
                       <div class="flex items-end gap-2">
-                        <TextField label="Лимит (мин)" type="number" class="flex-1" value={d.time_limit_minutes} onInput={(v) => setDists((xs) => xs.map((x, i) => (i === idx() ? { ...x, time_limit_minutes: v } : x)))} />
-                        <Show when={dists().length > 1}><Button size="sm" variant="ghost" icon="trash" onClick={() => setDists((xs) => xs.filter((_, i) => i !== idx()))}>Удал.</Button></Show>
+                        <TextField label="Лимит времени, мин" type="number" class="flex-1" value={d.time_limit_minutes} onInput={(v) => setDists((xs) => xs.map((x, i) => (i === idx() ? { ...x, time_limit_minutes: v } : x)))} />
                       </div>
                     </div>
                   )}
@@ -606,7 +658,7 @@ export default function OrganizerEventPage() {
                   </form>
                   <For each={collabQ.data ?? []}>
                     {(c) => (
-                      <div class="flex items-center justify-between rounded-lg bg-surface-2 px-3 py-2 text-sm">
+                      <div class="flex items-center justify-between rounded-xl border border-border/70 px-3 py-2 text-sm">
                         <div><b>{c.name}</b> <span class="text-xs text-muted">({COLLAB_ROLE_LABEL[c.role]})</span></div>
                         <Button size="sm" variant="ghost" icon="trash" onClick={() => void (async () => {
                           await api.delete(`/organizer/events/${params.id}/collaborators/${c.user_id}`);
