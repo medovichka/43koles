@@ -69,7 +69,7 @@ export const RegistrationCard: Component<{ event: EventDetail }> = (props) => {
   };
 
   return (
-    <Card class="flex flex-col gap-4 border-accent/30 shadow-pop" aria-labelledby="reg-h">
+    <Card class="flex flex-col gap-4 border-fg" aria-labelledby="reg-h">
       <div class="flex items-center justify-between gap-2">
         <h2 id="reg-h" class="text-xl">Запись на старт</h2>
         <Show when={e().fee_note}><Badge icon="info">{e().fee_note}</Badge></Show>
@@ -82,7 +82,7 @@ export const RegistrationCard: Component<{ event: EventDetail }> = (props) => {
               <Alert tone={my()?.status === "confirmed" ? "success" : "warning"} title={st().title}>{st().hint}</Alert>
               <dl class="grid grid-cols-2 gap-2 text-sm">
                 <div><dt class="text-muted">Дистанция</dt><dd class="font-medium">{myDistance()?.title ?? "—"}</dd></div>
-                <Show when={my()?.bib_number}><div><dt class="text-muted">Стартовый номер</dt><dd class="text-lg font-bold">{my()!.bib_number}</dd></div></Show>
+                <Show when={my()?.bib_number}><div><dt class="text-muted">Стартовый номер</dt><dd class="text-lg font-semibold">{my()!.bib_number}</dd></div></Show>
               </dl>
               <Show when={e().phase !== "finished" && e().phase !== "in_progress"}>
                 <Button variant="secondary" loading={cancel.isPending} onClick={() => setConfirmCancel(true)}>Отменить участие</Button>
@@ -109,7 +109,7 @@ export const RegistrationCard: Component<{ event: EventDetail }> = (props) => {
           <Alert tone="warning" title="Регистрация закрыта">{e().registration_deadline ? `Приём заявок завершился ${formatDateTime(e().registration_deadline!, e().timezone)}.` : ""}</Alert>
         </Match>
         <Match when={state() === "guest"}>
-          <p class="text-sm text-muted">Чтобы записаться, войдите или создайте аккаунт — это бесплатно.</p>
+          <p class="text-sm text-muted">Запись — после входа в аккаунт.</p>
           <div class="flex flex-wrap gap-2"><ButtonLink href={loginHref()} variant="primary" size="lg">Войти</ButtonLink><ButtonLink href="/auth/register" variant="secondary" size="lg">Регистрация</ButtonLink></div>
         </Match>
         <Match when={state() === "unverified"}>
@@ -125,7 +125,7 @@ export const RegistrationCard: Component<{ event: EventDetail }> = (props) => {
                   {(d) => {
                     const a = () => distanceAvailability(d, e().waitlist_enabled);
                     return (
-                      <label class={cn("flex min-h-tap cursor-pointer items-start gap-3 rounded-2xl border-2 p-3.5 transition-colors", distanceId() === d.id ? "border-accent bg-accent-soft/60" : "border-border hover:border-border-strong", !a().selectable && "cursor-not-allowed opacity-55")}>
+                      <label class={cn("flex min-h-tap cursor-pointer items-start gap-3 rounded-md border p-3 transition-colors", distanceId() === d.id ? "border-fg bg-surface ring-1 ring-fg" : "border-border hover:border-border-strong", !a().selectable && "cursor-not-allowed opacity-55")}>
                         <input type="radio" name="distance" class="mt-1 h-4 w-4 accent-[rgb(var(--accent))]" checked={distanceId() === d.id} disabled={!a().selectable} onChange={() => setDistanceId(d.id)} />
                         <span class="flex-1">
                           <span class="flex flex-wrap items-baseline gap-x-2"><b>{d.title}</b><Show when={d.route_summary}><span class="text-xs text-muted">{formatKm(d.route_summary!.distance_km, 0)} · ↑{formatMeters(d.route_summary!.ascent_m)}</span></Show></span>

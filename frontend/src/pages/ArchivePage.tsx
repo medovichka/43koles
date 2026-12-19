@@ -17,8 +17,7 @@ export default function ArchivePage() {
   };
   return (
     <div class="mx-auto flex w-full max-w-4xl flex-col gap-5 px-4 py-5 md:py-8">
-      <PageHeader crumbs={[{ href: "/", label: "Календарь" }, { label: "Архив" }]} title="Архив и результаты"
-        description="Прошедшие старты с протоколами. Выберите год или дисциплину, или найдите событие по названию." />
+      <PageHeader title="Архив и протоколы" />
       <FiltersPanel archived filters={filters()} onChange={setFilters} />
       <EventTimeline filters={filters()} onReset={() => setFilters(defaultFilters(true))} emptyHint="В архиве нет событий по выбранным условиям." />
     </div>

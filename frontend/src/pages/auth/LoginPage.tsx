@@ -41,7 +41,7 @@ export default function LoginPage() {
   };
 
   return (
-    <AuthLayout title="Вход" subtitle="Войдите, чтобы записываться на старты и вести календарь" icon="log-out" error={form.formError()}
+    <AuthLayout title="Вход" icon="log-out" error={form.formError()}
       footer={<>Нет аккаунта? <A href="/auth/register">Зарегистрируйтесь</A></>}>
       <form class="flex flex-col gap-4" onSubmit={submit} novalidate>
         <TextField label="E-mail" type="email" autocomplete="email" inputmode="email" required value={form.values.email} error={form.error("email")} onInput={(x) => form.set("email", x)} />

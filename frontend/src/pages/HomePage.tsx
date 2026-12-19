@@ -48,18 +48,9 @@ export default function HomePage() {
   return (
     <div class="mx-auto w-full max-w-[1600px] px-4 py-5 lg:grid lg:grid-cols-[minmax(460px,5fr)_7fr] lg:gap-8 lg:py-6">
       <div class="flex min-w-0 flex-col gap-4">
-        {/* Герой: короткое обещание продукта + три дисциплины как смысловые якоря */}
-        <header class="relative overflow-hidden rounded-3xl border border-border/70 bg-surface px-5 py-6 md:px-7 md:py-8">
-          <div aria-hidden="true" class="pointer-events-none absolute -right-16 -top-20 h-56 w-56 rounded-full bg-accent/20 blur-3xl" />
-          <div aria-hidden="true" class="pointer-events-none absolute -bottom-24 right-24 h-48 w-48 rounded-full bg-road/15 blur-3xl" />
-          <p class="relative text-xs font-bold uppercase tracking-[0.14em] text-accent">Календарь велосезона</p>
-          <h1 class="relative mt-2 max-w-xl text-balance">Велособытия Кировской области</h1>
-          <p class="relative mt-2 max-w-xl text-sm text-muted md:text-base">Гонки, марафоны, бреветы и любительские заезды. Маршрут, погода на старте и запись — на одной странице.</p>
-          <ul class="relative mt-4 flex flex-wrap gap-2 text-xs font-semibold" aria-label="Дисциплины">
-            <li class="inline-flex items-center gap-1.5 rounded-full bg-road/15 px-3 py-1 text-road"><Icon name="road" size={14} />Шоссе</li>
-            <li class="inline-flex items-center gap-1.5 rounded-full bg-mtb/15 px-3 py-1 text-mtb"><Icon name="mountain" size={14} />МТБ</li>
-            <li class="inline-flex items-center gap-1.5 rounded-full bg-gravel/15 px-3 py-1 text-gravel"><Icon name="layers" size={14} />Гравий</li>
-          </ul>
+        {/* Без «героя»: это рабочий экран — список стартов начинается сразу под заголовком */}
+        <header class="flex items-end justify-between gap-3 border-b border-fg pb-3">
+          <h1 class="text-[1.75rem] md:text-[2.25rem]">Велостарты Кировской области</h1>
         </header>
         {/* Панель фильтров была импортирована, но не выведена — поэтому на главной не было фильтров */}
         <FiltersPanel filters={filters()} onChange={setFilters} />
@@ -74,13 +65,13 @@ export default function HomePage() {
         </div>
       </div>
 
-      <aside aria-label="Карта" class={cn("relative min-w-0 overflow-hidden rounded-3xl border border-border/70 bg-surface shadow-card lg:sticky lg:top-[calc(var(--header-h)+1rem)] lg:block lg:h-[calc(100dvh-var(--header-h)-2rem)]", view() === "map" ? "mt-3 block h-[calc(100dvh-var(--header-h)-12rem)]" : "hidden")}>
+      <aside aria-label="Карта" class={cn("relative min-w-0 overflow-hidden rounded-lg border border-border bg-surface lg:sticky lg:top-[calc(var(--header-h)+1rem)] lg:block lg:h-[calc(100dvh-var(--header-h)-2rem)]", view() === "map" ? "mt-3 block h-[calc(100dvh-var(--header-h)-12rem)]" : "hidden")}>
         <Show when={mapWanted()}>
           <MapView class="h-full" points={layers().points} routes={layers().routes} highlightId={highlight()} onSelect={revealCard} onHover={setHighlight}
             onViewport={(b) => setBbox(b)} fitOnFirstPoints={false} />
         </Show>
         <Show when={mapQuery.data?.truncated}>
-          <Alert tone="info" class="absolute inset-x-3 bottom-3 z-10 shadow-pop">Показаны не все события в области — приблизьте карту или уточните фильтры.</Alert>
+          <Alert tone="info" class="absolute inset-x-3 bottom-3 z-10 bg-bg shadow-pop">Показаны не все события в области — приблизьте карту или уточните фильтры.</Alert>
         </Show>
       </aside>
     </div>

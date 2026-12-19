@@ -3,7 +3,7 @@ import { For, Show, createEffect, createSignal, on, onCleanup } from "solid-js";
 import { Dynamic } from "solid-js/web";
 import { isAuthed } from "../../shared/api/session";
 import { DEFAULT_TZ } from "../../shared/lib/format";
-import { Button } from "../../shared/ui/button";
+import { Button, IconButton } from "../../shared/ui/button";
 import { Chip } from "../../shared/ui/display";
 import { DateRange, NumberRange, SelectField, TextField } from "../../shared/ui/fields";
 import { Icon } from "../../shared/ui/icon";
@@ -46,56 +46,65 @@ export const FiltersPanel: Component<FiltersPanelProps> = (props) => {
   const count = () => activeFilterCount(f());
   const reset = () => { setText(""); props.onChange(defaultFilters(props.archived)); };
 
-  return (
-    <section aria-label="Фильтры событий" class="flex flex-col gap-3">
-      {/* <search> — нативная семантика поиска/фильтров. Тег создаётся строкой через Dynamic: в JSX элемент
-          `<search>` затеняет замерный `search()` (тот же идентификатор), и компилятор Solid воспринимает его как компонент. */}
-      <Dynamic component="search" class="relative block">
-        <Icon name="search" size={18} class="pointer-events-none absolute left-4 top-1/2 z-[1] -translate-y-1/2 text-muted" />
-        <TextField type="search" label="Поиск по названию, месту, адресу" hideLabel placeholder="Название, город или место старта"
-          class="[&_input]:min-h-12 [&_input]:rounded-full [&_input]:bg-surface [&_input]:pl-11" value={text()} onInput={onSearch} />
-      </Dynamic>
-      <div class="fade-x -mx-4 flex gap-2 overflow-x-auto px-4 pb-1 md:mx-0 md:flex-wrap md:overflow-visible md:px-0">
-        <Show when={!props.archived} fallback={
-          <>
-            {/* «Все годы» — явный возврат ко всему архиву: иначе после выбора года не видно, как его снять */}
-            <Chip selected={year() === null} onToggle={() => patch({ from: undefined, to: undefined })}>Все годы</Chip>
-            <For each={years()}>{(y) => <Chip selected={year() === y} onToggle={(on) => patch(on ? yearSpan(y) : { from: undefined, to: undefined })}>{y}</Chip>}</For>
-          </>
-        }>
-          <For each={PRESETS}>{(p) => <Chip selected={preset() === p.id} icon="calendar" onToggle={(on) => patch(on ? presetRange(p.id, new Date(), DEFAULT_TZ) : { from: undefined, to: undefined })}>{p.label}</Chip>}</For>
-        </Show>
-        <span class="mx-1 hidden w-px self-stretch bg-border md:block" aria-hidden="true" />
-        <For each={dict.data?.disciplines ?? []}>{(d) => <Chip selected={f().disciplines.includes(d.code)} onToggle={() => patch({ disciplines: toggle(f().disciplines, d.code) })}>{d.title}</Chip>}</For>
-        <Show when={!props.archived}>
-          <Chip selected={f().registrationOpen} icon="check-circle" onToggle={(on) => patch({ registrationOpen: on })}>Регистрация открыта</Chip>
-          <Chip selected={f().hasFreeSlots} icon="users" onToggle={(on) => patch({ hasFreeSlots: on })}>Есть места</Chip>
-        </Show>
-        <Show when={isAuthed()}><Chip selected={f().favoritesOnly} icon="heart" onToggle={(on) => patch({ favoritesOnly: on })}>Избранное</Chip></Show>
-        <Button variant="secondary" size="sm" icon="sliders" class="shrink-0 rounded-full" onClick={() => setOpen(true)} aria-haspopup="dialog">
-          Фильтры<Show when={count() > 0}><span class="ml-1 rounded-full bg-accent px-1.5 text-xs text-accent-fg">{count()}</span></Show>
-        </Button>
-        <Show when={count() > 0}><Button variant="ghost" size="sm" class="shrink-0" onClick={reset}><Icon name="x" size={14} />Сбросить</Button></Show>
-      </div>
+  const group = (legend: string, body: () => import("solid-js").JSX.Element) => (
+    <fieldset class="flex flex-col gap-2 border-t border-border pt-3"><legend class="float-left mb-2 w-full text-sm font-semibold">{legend}</legend>
+      <div class="flex flex-wrap gap-2">{body()}</div>
+    </fieldset>
+  );
 
-      <Drawer open={open()} onOpenChange={setOpen} title="Все фильтры"
-        footer={<><Button variant="ghost" class="flex-1" onClick={reset}>Сбросить всё</Button><Button class="flex-1" onClick={() => setOpen(false)}>Готово</Button></>}>
-        <div class="flex flex-col gap-6">
-          <fieldset class="flex flex-col gap-2"><legend class="mb-2 text-sm font-medium">Формат</legend>
-            <div class="flex flex-wrap gap-2"><For each={dict.data?.event_formats ?? []}>{(x) => <Chip selected={f().formats.includes(x.code)} onToggle={() => patch({ formats: toggle(f().formats, x.code) })}>{x.title}</Chip>}</For></div>
-          </fieldset>
-          <Show when={!props.archived}>
-            <fieldset class="flex flex-col gap-2"><legend class="mb-2 text-sm font-medium">Статус</legend>
-              <div class="flex flex-wrap gap-2"><For each={PHASES.filter((p) => p !== "finished")}>{(p) => <Chip selected={f().phases.includes(p)} onToggle={() => patch({ phases: toggle(f().phases, p) })}>{PHASE_LABEL[p]}</Chip>}</For></div>
-            </fieldset>
+  return (
+    /* v3: первой — кнопка «Фильтры» (открывает панель со всеми условиями), рядом поиск. Ряд быстрых кнопок убран:
+       на телефоне он уезжал за экран, а условия дублировались в панели. */
+    <section aria-label="Фильтры событий" class="flex items-center gap-2">
+      <Button variant={count() > 0 ? "primary" : "secondary"} icon="sliders" class="shrink-0" onClick={() => setOpen(true)} aria-haspopup="dialog">
+        Фильтры<Show when={count() > 0}><span class="tabular-nums">{count()}</span></Show>
+      </Button>
+      {/* <search> — нативная семантика поиска. Тег создаётся строкой через Dynamic: в JSX элемент
+          `<search>` затеняет замерный `search()` (тот же идентификатор), и компилятор Solid воспринимает его как компонент. */}
+      <Dynamic component="search" class="relative block min-w-0 flex-1">
+        <Icon name="search" size={18} class="pointer-events-none absolute left-3 top-1/2 z-[1] -translate-y-1/2 text-muted" />
+        <TextField type="search" label="Поиск по названию, месту, адресу" hideLabel placeholder="Поиск"
+          class="[&_input]:pl-10" value={text()} onInput={onSearch} />
+      </Dynamic>
+      <Show when={count() > 0}><IconButton icon="x" label="Сбросить фильтры" onClick={reset} class="shrink-0" /></Show>
+
+      <Drawer open={open()} onOpenChange={setOpen} title="Фильтры"
+        footer={<><Button variant="ghost" class="flex-1" onClick={reset}>Сбросить</Button><Button class="flex-1" onClick={() => setOpen(false)}>Показать</Button></>}>
+        <div class="flex flex-col gap-5">
+          <Show when={!props.archived} fallback={group("Год", () => (
+            <>
+              {/* «Все годы» — явный возврат ко всему архиву: иначе после выбора года не видно, как его снять */}
+              <Chip selected={year() === null} onToggle={() => patch({ from: undefined, to: undefined })}>Все годы</Chip>
+              <For each={years()}>{(y) => <Chip selected={year() === y} onToggle={(on) => patch(on ? yearSpan(y) : { from: undefined, to: undefined })}>{y}</Chip>}</For>
+            </>
+          ))}>
+            {group("Когда", () => <For each={PRESETS}>{(p) => <Chip selected={preset() === p.id} onToggle={(on) => patch(on ? presetRange(p.id, new Date(), DEFAULT_TZ) : { from: undefined, to: undefined })}>{p.label}</Chip>}</For>)}
           </Show>
-          <DateRange from={f().from} to={f().to} onChange={(from, to) => patch({ from, to })} />
-          <NumberRange label="Дистанция" unit="км" min={f().distanceMin} max={f().distanceMax} onChange={(a, b) => patch({ distanceMin: a, distanceMax: b })} />
-          <NumberRange label="Набор высоты" unit="м" min={f().ascentMin} max={f().ascentMax} onChange={(a, b) => patch({ ascentMin: a, ascentMax: b })} />
-          <SelectField label="Преобладающее покрытие" value={f().surface ?? ""} onChange={(v) => patch({ surface: (v || undefined) as Surface | undefined })}
-            options={[{ value: "", label: "Любое" }, ...(Object.entries(SURFACE_LABEL) as Array<[Surface, string]>).map(([value, label]) => ({ value, label }))]} />
-          <SelectField label="Сортировка" value={f().sort} onChange={(v) => patch({ sort: v })}
-            options={[{ value: "start_asc", label: "Сначала ближайшие" }, { value: "start_desc", label: "Сначала поздние" }]} />
+          {group("Дисциплина", () => <For each={dict.data?.disciplines ?? []}>{(d) => <Chip selected={f().disciplines.includes(d.code)} onToggle={() => patch({ disciplines: toggle(f().disciplines, d.code) })}>{d.title}</Chip>}</For>)}
+          <Show when={!props.archived || isAuthed()}>
+            {group("Запись", () => (
+              <>
+                <Show when={!props.archived}>
+                  <Chip selected={f().registrationOpen} onToggle={(on) => patch({ registrationOpen: on })}>Регистрация открыта</Chip>
+                  <Chip selected={f().hasFreeSlots} onToggle={(on) => patch({ hasFreeSlots: on })}>Есть места</Chip>
+                </Show>
+                <Show when={isAuthed()}><Chip selected={f().favoritesOnly} onToggle={(on) => patch({ favoritesOnly: on })}>Только избранное</Chip></Show>
+              </>
+            ))}
+          </Show>
+          {group("Формат", () => <For each={dict.data?.event_formats ?? []}>{(x) => <Chip selected={f().formats.includes(x.code)} onToggle={() => patch({ formats: toggle(f().formats, x.code) })}>{x.title}</Chip>}</For>)}
+          <Show when={!props.archived}>
+            {group("Статус", () => <For each={PHASES.filter((p) => p !== "finished")}>{(p) => <Chip selected={f().phases.includes(p)} onToggle={() => patch({ phases: toggle(f().phases, p) })}>{PHASE_LABEL[p]}</Chip>}</For>)}
+          </Show>
+          <div class="flex flex-col gap-5 border-t border-border pt-3">
+            <DateRange from={f().from} to={f().to} onChange={(from, to) => patch({ from, to })} />
+            <NumberRange label="Дистанция" unit="км" min={f().distanceMin} max={f().distanceMax} onChange={(a, b) => patch({ distanceMin: a, distanceMax: b })} />
+            <NumberRange label="Набор высоты" unit="м" min={f().ascentMin} max={f().ascentMax} onChange={(a, b) => patch({ ascentMin: a, ascentMax: b })} />
+            <SelectField label="Покрытие" value={f().surface ?? ""} onChange={(v) => patch({ surface: (v || undefined) as Surface | undefined })}
+              options={[{ value: "", label: "Любое" }, ...(Object.entries(SURFACE_LABEL) as Array<[Surface, string]>).map(([value, label]) => ({ value, label }))]} />
+            <SelectField label="Сортировка" value={f().sort} onChange={(v) => patch({ sort: v })}
+              options={[{ value: "start_asc", label: "Сначала ближайшие" }, { value: "start_desc", label: "Сначала поздние" }]} />
+          </div>
         </div>
       </Drawer>
     </section>

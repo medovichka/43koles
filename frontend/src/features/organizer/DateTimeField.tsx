@@ -147,7 +147,7 @@ export const DatePicker: Component<DatePickerProps> = (props) => {
     <dialog ref={host} {...{ popover: "manual" }} aria-labelledby="date-picker-title" onToggle={onLightDismiss}
       class="date-picker m-0 w-auto max-w-none overflow-visible border-0 bg-transparent p-0 text-fg" onKeyDown={(e) => { if (e.key === "Escape") props.onClose(); }}>
       {/* На десктопе календарь и время рядом — панель шире поля, но остаётся в пределах экрана */}
-      <div class="picker-panel flex w-[21rem] flex-col gap-3 rounded-2xl border border-border bg-surface p-3 shadow-card sm:w-[23.5rem]">
+      <div class="picker-panel flex w-[21rem] flex-col gap-3 rounded-lg border border-border bg-bg p-3 shadow-pop sm:w-[23.5rem]">
         <div class="flex items-center justify-between gap-2">
           <h2 id="date-picker-title" class="text-sm font-semibold">{props.title}</h2>
           <button type="button" aria-label="Закрыть выбор даты" onClick={props.onClose}
@@ -179,7 +179,7 @@ export const DatePicker: Component<DatePickerProps> = (props) => {
               <button type="button" role="gridcell" data-day={d} aria-selected={date() === isoOf(d)} tabIndex={focusDay() === d ? 0 : -1}
                 class={cn("h-10 w-full rounded-lg text-sm tabular-nums hover:bg-surface-2 focus-visible:outline-2 focus-visible:outline-offset-1 md:h-9",
                   date() === isoOf(d) && "bg-accent font-semibold text-accent-fg hover:bg-accent",
-                  isoOf(d) === today && date() !== isoOf(d) && "font-bold text-accent")}
+                  isoOf(d) === today && date() !== isoOf(d) && "font-semibold text-accent")}
                 onClick={() => choose(isoOf(d))} onDblClick={withTime() ? undefined : apply}>{d}</button>
             )}
           </For>
@@ -189,7 +189,7 @@ export const DatePicker: Component<DatePickerProps> = (props) => {
           <For each={[["Сегодня", 0], ["Завтра", 1], ["Через неделю", 7], ["Через 30 дней", 30]] as const}>
             {([label, n]) => (
               <button type="button" onClick={() => quick(n)}
-                class={cn("min-h-9 rounded-full border px-3 text-xs font-medium", date() === addDaysIso(today, n) ? "border-accent bg-accent-soft text-accent" : "border-border-strong text-fg hover:bg-surface-2")}>{label}</button>
+                class={cn("min-h-9 rounded-md border px-3 text-xs font-medium", date() === addDaysIso(today, n) ? "border-fg bg-fg text-bg" : "border-border-strong text-fg hover:bg-surface-2")}>{label}</button>
             )}
           </For>
         </div>
@@ -308,7 +308,7 @@ export const DateTimeField: Component<DateTimeFieldProps> = (props) => {
       </div>
       <div class="flex flex-wrap items-center gap-2">
         <button type="button" onClick={() => setOpen(true)} aria-haspopup="dialog" aria-expanded={open()}
-          class="inline-flex min-h-11 flex-1 items-center justify-center gap-2 rounded-xl border border-border-strong bg-surface px-3 text-sm font-medium text-fg hover:border-accent hover:bg-surface-2 focus-visible:border-accent">
+          class="inline-flex min-h-11 flex-1 items-center justify-center gap-2 rounded-md border border-border-strong/80 bg-bg px-3 text-sm font-medium text-fg hover:border-fg hover:bg-surface-2 focus-visible:border-fg">
           <Icon name="calendar" size={18} class="text-accent" />{props.date ? "Изменить дату и время" : "Выбрать дату и время"}
         </button>
         <Show when={!props.required}>

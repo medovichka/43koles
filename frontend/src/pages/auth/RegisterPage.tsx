@@ -61,7 +61,7 @@ export default function RegisterPage() {
   };
 
   return (
-    <AuthLayout title="Регистрация" subtitle="Создайте аккаунт участника — это бесплатно" icon="user" error={form.formError()} wide
+    <AuthLayout title="Регистрация" icon="user" error={form.formError()} wide
       footer={<>Уже есть аккаунт? <A href="/auth/login">Войти</A></>}>
       <form class="flex flex-col gap-4" onSubmit={submit} novalidate>
         <div class="grid gap-4 sm:grid-cols-2">

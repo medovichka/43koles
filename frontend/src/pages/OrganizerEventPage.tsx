@@ -561,9 +561,9 @@ export default function OrganizerEventPage() {
               <Card class="flex flex-col gap-4">
                 <For each={dists()}>
                   {(d, idx) => (
-                    <div class="grid gap-3 rounded-2xl border border-border/70 bg-bg/40 p-4 sm:grid-cols-5">
+                    <div class="grid gap-3 rounded-md border border-border p-4 sm:grid-cols-5">
                       <div class="flex items-center justify-between sm:col-span-5">
-                        <span class="text-sm font-bold">Дистанция {idx() + 1}</span>
+                        <span class="text-sm font-semibold">Дистанция {idx() + 1}</span>
                         <Show when={dists().length > 1}><IconButton icon="trash" label={`Удалить дистанцию ${idx() + 1}`} class="h-9 w-9 min-h-0 min-w-0 text-danger" onClick={() => setDists((xs) => xs.filter((_, i) => i !== idx()))} /></Show>
                       </div>
                       <TextField label="Название" class="sm:col-span-2" value={d.title} onInput={(v) => setDists((xs) => xs.map((x, i) => (i === idx() ? { ...x, title: v } : x)))} />
@@ -583,13 +583,9 @@ export default function OrganizerEventPage() {
             ),
             registrations: () => (
               <div class="flex flex-col gap-4">
-                <div class="flex flex-wrap items-center justify-between gap-2">
-                  <div class="flex flex-wrap gap-2">
-                    <Chip selected={regStatus() === null} onToggle={() => setRegStatus(null)}>Все</Chip>
-                    <Chip selected={regStatus() === "pending"} onToggle={() => setRegStatus("pending")}>На рассмотрении</Chip>
-                    <Chip selected={regStatus() === "confirmed"} onToggle={() => setRegStatus("confirmed")}>Подтверждённые</Chip>
-                    <Chip selected={regStatus() === "waitlist"} onToggle={() => setRegStatus("waitlist")}>Лист ожидания</Chip>
-                  </div>
+                <div class="flex flex-wrap items-end justify-between gap-2">
+                  <SelectField label="Статус заявок" class="w-full sm:w-64" value={regStatus() ?? ""} onChange={(v) => setRegStatus((v || null) as typeof regStatus extends () => infer T ? T : never)}
+                    options={[{ value: "", label: "Все" }, { value: "pending", label: "На рассмотрении" }, { value: "confirmed", label: "Подтверждённые" }, { value: "waitlist", label: "Лист ожидания" }]} />
                   <Button variant="secondary" size="sm" icon="download"
                     onClick={() => void downloadAuthFile(`/api/v1/organizer/events/${params.id}/registrations.csv`, `registrations-${params.id}.csv`).catch((e) => toast.error(e instanceof Error ? e.message : "Ошибка скачивания"))}>Экспорт CSV</Button>
                 </div>

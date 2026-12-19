@@ -4,7 +4,7 @@ import type { EventDetail, ResultRow } from "../../shared/api/types";
 import { formatRaceTime, formatSpeedKmh } from "../../shared/lib/format";
 import { Badge, Chip, EmptyState, ErrorState, Skeleton } from "../../shared/ui/display";
 import { ButtonLink } from "../../shared/ui/button";
-import { TextField } from "../../shared/ui/fields";
+import { TextField, SelectField } from "../../shared/ui/fields";
 import { DataTable, type Column } from "../../shared/ui/table";
 import { useProtocolQuery, useResultsQuery } from "../event-page/api";
 import { STATUS_LABEL, gapToLeader, leaderTime, placeLabel } from "./format";
@@ -52,10 +52,8 @@ export const ResultsTab: Component<{ event: EventDetail }> = (props) => {
         <For each={protocols.data ?? []}>{(p) => <ButtonLink href={p.url} external icon="download" variant="secondary" size="sm">Протокол ({p.kind === "final" ? "финал" : "предв."}, CSV)</ButtonLink>}</For>
       </div>
       <Show when={(res.data?.distances.length ?? 0) > 1}>
-        <div class="flex flex-wrap gap-2" role="group" aria-label="Дистанция">
-          <Chip selected={distanceId() === null} onToggle={() => setDistanceId(null)}>Все</Chip>
-          <For each={res.data!.distances}>{(d) => <Chip selected={distanceId() === d.id} onToggle={() => setDistanceId(d.id)}>{d.title} · {d.finishers}</Chip>}</For>
-        </div>
+        <SelectField label="Дистанция" class="w-full sm:w-72" value={distanceId() ?? ""} onChange={(v) => setDistanceId(v || null)}
+          options={[{ value: "", label: "Все дистанции" }, ...res.data!.distances.map((d) => ({ value: d.id, label: `${d.title}, финишёров ${d.finishers}` }))]} />
       </Show>
       <TextField type="search" label="Поиск по имени или номеру" class="max-w-sm" value={text()} onInput={onText} placeholder="Фамилия или номер" />
       <Show when={!res.isError} fallback={<ErrorState error={res.error} onRetry={() => void res.refetch()} />}>

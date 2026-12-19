@@ -39,7 +39,7 @@ export default function ResetPasswordPage() {
   };
 
   return (
-    <AuthLayout title="Новый пароль" subtitle="Придумайте новый пароль для входа" icon="lock" error={form.formError()} footer={<A href="/auth/login">← Ко входу</A>}>
+    <AuthLayout title="Новый пароль" icon="lock" error={form.formError()} footer={<A href="/auth/login">← Ко входу</A>}>
       <Show when={token()} fallback={<Alert tone="danger" title="Ссылка недействительна">В адресе нет токена. Запросите восстановление пароля заново.</Alert>}>
         <form class="flex flex-col gap-4" onSubmit={submit} novalidate>
           <div class="flex flex-col gap-2">

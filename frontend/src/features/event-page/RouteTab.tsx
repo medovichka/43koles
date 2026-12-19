@@ -21,7 +21,7 @@ import { useElevationQuery, useRouteGeoQuery, useRouteQuery } from "./api";
 import { SurfaceBar } from "./SurfaceBar";
 
 const Stat: Component<{ label: string; value: string }> = (props) => (
-  <div class="rounded-xl bg-surface-2 px-3 py-2"><dt class="text-xs text-muted">{props.label}</dt><dd class="text-lg font-bold tabular-nums">{props.value}</dd></div>
+  <div class="rounded-xl bg-surface-2 px-3 py-2"><dt class="text-xs text-muted">{props.label}</dt><dd class="text-lg font-semibold tabular-nums">{props.value}</dd></div>
 );
 
 /** Высота (< 1 м в обе стороны) → «—» вместо «187 / 187 м»: плоский трек не должен выглядеть как ошибка. */

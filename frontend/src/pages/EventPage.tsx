@@ -30,9 +30,8 @@ const MODE_LABEL: Record<EventDetail["registration_mode"], string> = {
 
 function Fact(props: { icon: Parameters<typeof Icon>[0]["name"]; label: string; children: import("solid-js").JSX.Element }) {
   return (
-    <div class="flex items-start gap-3">
-      <span class="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-surface-2 text-muted"><Icon name={props.icon} size={18} /></span>
-      <div class="min-w-0"><dt class="text-xs text-muted">{props.label}</dt><dd class="text-sm font-semibold">{props.children}</dd></div>
+    <div class="grid grid-cols-[7rem_minmax(0,1fr)] gap-3 border-t border-border pt-2.5">
+      <dt class="text-[0.8125rem] text-muted">{props.label}</dt><dd class="text-sm font-medium">{props.children}</dd>
     </div>
   );
 }
@@ -40,10 +39,10 @@ function Fact(props: { icon: Parameters<typeof Icon>[0]["name"]; label: string; 
 /** Плитка ключевого факта под героем страницы события */
 function KeyFact(props: { icon: Parameters<typeof Icon>[0]["name"]; label: string; value: string; hint?: string }) {
   return (
-    <div class="flex min-w-0 flex-col gap-1 rounded-2xl border border-border/70 bg-surface p-3.5 md:p-4">
-      <dt class="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wide text-muted"><Icon name={props.icon} size={14} />{props.label}</dt>
-      <dd class="line-clamp-2 text-sm font-bold leading-snug md:text-base">{props.value}</dd>
-      <Show when={props.hint}><dd class="truncate text-xs font-semibold text-accent">{props.hint}</dd></Show>
+    <div class="flex min-w-0 flex-col gap-1 border-t-2 border-fg pt-2">
+      <dt class="text-[0.8125rem] text-muted">{props.label}</dt>
+      <dd class="line-clamp-2 text-[0.9375rem] font-semibold leading-snug">{props.value}</dd>
+      <Show when={props.hint}><dd class="truncate text-[0.8125rem] text-muted">{props.hint}</dd></Show>
     </div>
   );
 }
@@ -103,7 +102,7 @@ export default function EventPage() {
             { value: "participants", label: "Участники", icon: "users" as const },
             { value: "results", label: "Результаты", icon: "trophy" as const, hidden: !showResults() },
           ]);
-          const tint = () => ({ road: "from-road/25", mtb: "from-mtb/25", gravel: "from-gravel/25" } as Record<string, string>)[e().discipline.code] ?? "from-accent/25";
+          const rail = () => ({ road: "border-road", mtb: "border-mtb", gravel: "border-gravel" } as Record<string, string>)[e().discipline.code] ?? "border-fg";
           const kms = () => e().distances.map((d) => d.route_summary?.distance_km).filter((x): x is number => x != null);
           const kmText = () => {
             const k = kms();
@@ -121,45 +120,42 @@ export default function EventPage() {
             <div class="flex items-center gap-1.5">
               <IconButton icon="heart" label={e().is_favorite ? "Убрать из избранного" : "Добавить в избранное"} pressed={e().is_favorite} onClick={toggleFav} variant="secondary" class={e().is_favorite ? "text-danger [&_svg]:fill-current" : ""} />
               <IconButton icon="share" label="Поделиться" variant="secondary" onClick={share} />
-              <a href={`/api/v1/events/${e().id}/calendar.ics`} download={`${e().slug}.ics`} class="inline-flex h-11 w-11 items-center justify-center rounded-full border border-border-strong/70 bg-surface text-fg hover:bg-surface-2" aria-label="Добавить в календарь (.ics)" title="Добавить в календарь (.ics)"><Icon name="calendar" size={20} /></a>
+              <a href={`/api/v1/events/${e().id}/calendar.ics`} download={`${e().slug}.ics`} class="inline-flex h-11 w-11 items-center justify-center rounded-md border border-border-strong/80 bg-bg text-fg hover:bg-surface-2" aria-label="Добавить в календарь (.ics)" title="Добавить в календарь (.ics)"><Icon name="calendar" size={20} /></a>
             </div>
           );
           const about = () => (
-            <Card class="flex flex-col gap-3">
-              <h2 class="text-lg">Организатор и условия</h2>
-              <dl class="flex flex-col gap-3">
+            <section class="flex flex-col gap-2" aria-labelledby="terms-h">
+              <h2 id="terms-h" class="text-lg">Организатор и условия</h2>
+              <dl class="flex flex-col gap-2.5">
                 <Fact icon="user" label="Организатор">{e().organizer.name}<Show when={e().organizer.city}><span class="text-muted">, {e().organizer.city}</span></Show></Fact>
                 <Fact icon="check-circle" label="Регистрация">{MODE_LABEL[e().registration_mode]}<Show when={e().registration_deadline}><span class="block text-xs font-normal text-muted">до {formatDateTime(e().registration_deadline!, e().timezone)}</span></Show></Fact>
                 <Show when={e().fee_note}><Fact icon="info" label="Взнос">{e().fee_note}</Fact></Show>
               </dl>
-            </Card>
+            </section>
           );
           const weather = () => <Show when={e().start_point}><WeatherPanel eventId={e().id} timezone={e().timezone} /></Show>;
           return (
             <article class="mx-auto w-full max-w-6xl px-4 py-5 md:py-8">
-              <Breadcrumbs class="mb-4" items={[e().phase === "finished" ? { href: "/archive", label: "Архив" } : { href: "/", label: "Календарь" }, { label: e().title }]} />
-              {/* Герой: с обложкой — заголовок поверх затемнённой картинки; без неё — панель в цвете дисциплины */}
-              <header class={cn("relative overflow-hidden rounded-3xl border border-border/70", e().cover_url ? "bg-black text-white" : cn("bg-gradient-to-br to-transparent bg-surface", tint()))}>
-                <Show when={e().cover_url}>
-                  {/* Обложка — вероятный LCP при прямом переходе: высокий приоритет и без lazy-загрузки */}
-                  <img src={e().cover_url!} alt="" width="1600" height="900" fetchpriority="high" decoding="async" class="absolute inset-0 h-full w-full object-cover opacity-80" />
-                  <div aria-hidden="true" class="absolute inset-0 bg-gradient-to-t from-black/90 via-black/45 to-black/10" />
-                </Show>
-                <div class={cn("relative flex flex-col gap-3 p-5 md:p-8", e().cover_url && "min-h-[280px] justify-end md:min-h-[380px]")}>
-                  <div class="flex flex-wrap items-center gap-2">
-                    <DisciplineBadge code={e().discipline.code} title={e().discipline.title} class={e().cover_url ? "bg-white/90" : ""} />
-                    <Badge class={e().cover_url ? "bg-white/15 text-white backdrop-blur" : ""}>{e().format.title}</Badge>
-                    <PhaseBadge phase={e().phase} />
-                    <Show when={e().weather_badge}>{(w) => <WeatherChip w={w()} />}</Show>
-                  </div>
-                  <h1 class="max-w-4xl text-balance md:text-[2.75rem] md:leading-[1.1]">{e().title}</h1>
-                  <Show when={e().summary}><p class={cn("max-w-3xl md:text-lg", e().cover_url ? "text-white/85" : "text-muted")}>{e().summary}</p></Show>
-                  <div class="mt-1">{actions()}</div>
-                </div>
+              <Breadcrumbs class="mb-4 hidden sm:block" items={[e().phase === "finished" ? { href: "/archive", label: "Архив" } : { href: "/", label: "Календарь" }, { label: e().title }]} />
+              {/* Шапка без «героя»: дисциплина и формат, крупный заголовок, кратко; обложка — отдельным кадром ниже */}
+              <header class="flex flex-col gap-3">
+                <p class="flex flex-wrap items-center gap-x-3 gap-y-1 text-[0.8125rem]">
+                  <DisciplineBadge code={e().discipline.code} title={e().discipline.title} />
+                  <span class="text-muted">{e().format.title}</span>
+                  <PhaseBadge phase={e().phase} />
+                  <Show when={e().weather_badge}>{(w) => <WeatherChip w={w()} />}</Show>
+                </p>
+                <h1 class="max-w-4xl text-balance md:text-[3rem] md:leading-[1.02]">{e().title}</h1>
+                <Show when={e().summary}><p class="max-w-3xl text-[1.0625rem] text-muted">{e().summary}</p></Show>
+                <div class="mt-1">{actions()}</div>
               </header>
+              <Show when={e().cover_url}>
+                {/* Обложка — вероятный LCP при прямом переходе: высокий приоритет и без lazy-загрузки */}
+                <img src={e().cover_url!} alt="" width="1600" height="686" fetchpriority="high" decoding="async" class="mt-5 aspect-[21/9] w-full rounded-md bg-surface-2 object-cover" />
+              </Show>
 
               {/* Ключевые факты — то, ради чего открывают страницу: когда, где, сколько км, есть ли места */}
-              <dl class="mt-4 grid grid-cols-2 gap-2 md:grid-cols-4 md:gap-3">
+              <dl class="mt-6 grid grid-cols-2 gap-x-4 gap-y-4 md:grid-cols-4 md:gap-x-6">
                 <KeyFact icon="calendar" label="Когда" value={formatDateRange(e().start_at, e().end_at, e().timezone)}
                   hint={e().phase !== "finished" && e().phase !== "cancelled" ? countdown(e().start_at, e().end_at) : undefined} />
                 <KeyFact icon="map-pin" label="Старт" value={e().start_point_name || e().start_address || "уточняется"} hint={e().start_point_name ? e().start_address ?? undefined : undefined} />
@@ -181,23 +177,31 @@ export default function EventPage() {
                               <h2 id="dist-h" class="text-lg">Дистанции</h2>
                               <Show when={hasRoute()}><Button variant="ghost" size="sm" icon="map" onClick={() => setSp({ tab: "route" })}>Маршрут на карте</Button></Show>
                             </div>
-                            <ul class="grid gap-3 sm:grid-cols-2">
+                            {/* Дистанции — строки с той же штриховой «осевой», что и лента календаря */}
+                            <ul class="flex flex-col divide-y divide-border border-y border-border">
                               {e().distances.map((d) => (
-                                <li class="flex flex-col gap-2 rounded-2xl border border-border/70 bg-surface p-4">
-                                  <b class="text-base">{d.title}</b>
-                                  <Show when={d.route_summary} fallback={<span class="text-sm text-muted">Маршрут уточняется</span>}>
-                                    <div class="flex items-baseline gap-4">
-                                      <span class="text-2xl font-extrabold tabular-nums">{formatKm(d.route_summary!.distance_km, 1)}</span>
-                                      <span class="text-sm text-muted">набор {formatMeters(d.route_summary!.ascent_m)}</span>
-                                    </div>
-                                  </Show>
-                                  <span class="text-xs text-muted">{d.capacity === null ? "Без лимита мест" : `Мест ${d.capacity}, свободно ${d.free_slots ?? 0}`}{d.start_at ? ` · старт ${formatDateTime(d.start_at, e().timezone)}` : ""}{d.time_limit_minutes ? ` · лимит ${Math.round(d.time_limit_minutes / 60)} ч` : ""}</span>
+                                <li class="flex gap-4 py-3">
+                                  <div aria-hidden="true" class={cn("w-0 shrink-0 self-stretch border-l-2 border-dashed", rail())} />
+                                  <div class="w-24 shrink-0">
+                                    <Show when={d.route_summary} fallback={<span class="text-sm text-muted">км уточняются</span>}>
+                                      <span class="font-display text-[1.75rem] font-semibold leading-none tabular-nums">{formatKm(d.route_summary!.distance_km, 0)}</span>
+                                    </Show>
+                                  </div>
+                                  <div class="flex min-w-0 flex-1 flex-col gap-0.5">
+                                    <b class="font-semibold">{d.title}</b>
+                                    <span class="flex flex-wrap gap-x-3 text-[0.8125rem] tabular-nums text-muted">
+                                      <Show when={d.route_summary}><span>набор {formatMeters(d.route_summary!.ascent_m)}</span></Show>
+                                      <span>{d.capacity === null ? "без лимита мест" : `мест ${d.capacity}, свободно ${d.free_slots ?? 0}`}</span>
+                                      <Show when={d.start_at}><span>старт {formatDateTime(d.start_at!, e().timezone)}</span></Show>
+                                      <Show when={d.time_limit_minutes}><span>лимит {Math.round(d.time_limit_minutes! / 60)} ч</span></Show>
+                                    </span>
+                                  </div>
                                 </li>
                               ))}
                             </ul>
                           </section>
                           <section class="flex flex-col gap-3" aria-labelledby="desc-h">
-                            <h2 id="desc-h" class="text-lg">О старте</h2>
+                            <h2 id="desc-h" class="visually-hidden">Описание</h2>
                             <Show when={e().description_html} fallback={<p class="text-muted">Организатор пока не добавил описание.</p>}>
                               <div class="rich-text max-w-[70ch]" innerHTML={e().description_html} />
                             </Show>

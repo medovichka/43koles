@@ -9,6 +9,7 @@ import { dateLeafParts } from "../shared/lib/format";
 import { DateLeaf, PageHeader } from "../shared/ui/layout";
 import { ButtonLink } from "../shared/ui/button";
 import { Badge, Card, Chip, COLLAB_ROLE_LABEL, DisciplineBadge, EmptyState, ErrorState, LoadMore, Skeleton, type Tone } from "../shared/ui/display";
+import { SelectField } from "../shared/ui/fields";
 
 const STATUS_META: Record<EventStatus, { label: string; tone: Tone }> = {
   draft: { label: "Черновик", tone: "neutral" },
@@ -48,12 +49,11 @@ export default function OrganizerPage() {
 
   return (
     <div class="mx-auto flex w-full max-w-6xl flex-col gap-6 px-4 py-5 md:py-8">
-      <PageHeader title="Кабинет организатора" description="Создавайте старты, стройте маршруты, принимайте заявки и публикуйте протоколы."
+      <PageHeader title="Кабинет организатора"
         actions={<ButtonLink href="/organizer/events/new" variant="primary" icon="plus">Новое событие</ButtonLink>} />
 
-      <div class="flex flex-wrap gap-2" role="group" aria-label="Фильтр по статусу">
-        <For each={FILTERS}>{(f) => <Chip selected={status() === f.id} onToggle={() => setStatus(f.id)}>{f.label}</Chip>}</For>
-      </div>
+      <SelectField label="Статус" class="w-full sm:w-64" value={status() ?? ""} onChange={(v) => setStatus((v || null) as EventStatus | null)}
+        options={FILTERS.map((f) => ({ value: f.id ?? "", label: f.label }))} />
 
       <Show when={!q.isError} fallback={<ErrorState error={q.error} onRetry={() => void q.refetch()} />}>
         <Show when={!q.isPending} fallback={<Skeleton lines={5} />}>
@@ -61,13 +61,12 @@ export default function OrganizerPage() {
             <EmptyState icon="flag" title="Событий пока нет" description="Создайте первый заезд — после проверки модератором он появится в календаре."
               action={<ButtonLink href="/organizer/events/new" variant="primary" icon="plus">Создать событие</ButtonLink>} />
           }>
-            <ul class="flex flex-col gap-3">
+            <ul class="flex flex-col divide-y divide-border border-y border-border">
               <For each={items()}>
                 {(ev) => {
                   const st = () => STATUS_META[ev.status];
                   return (
-                    <li>
-                      <Card class="row-card flex flex-wrap items-center gap-4">
+                    <li class="row-card relative flex flex-wrap items-center gap-4 py-4">
                         {(() => { const l = dateLeafParts(ev.start_at); return <DateLeaf day={l.day} month={l.month} weekday={l.weekday} muted={ev.status === "completed" || ev.status === "cancelled"} />; })()}
                         <div class="min-w-0 flex-1">
                           <div class="mb-1 flex flex-wrap items-center gap-1.5">
@@ -75,11 +74,11 @@ export default function OrganizerPage() {
                             <Badge tone={st().tone}>{st().label}</Badge>
                             <Show when={ev.my_role !== "owner"}><Badge>{ROLE_LABEL[ev.my_role] ?? ev.my_role}</Badge></Show>
                           </div>
-                          <A href={`/organizer/events/${ev.id}`} class="row-link text-base font-bold text-fg no-underline hover:text-accent hover:no-underline">{ev.title}</A>
+                          <A href={`/organizer/events/${ev.id}`} class="row-link text-base font-semibold text-fg hover:underline">{ev.title}</A>
                           <p class="mt-0.5 text-sm text-muted">{NEXT_STEP[ev.status]}</p>
                         </div>
                         <div class="flex flex-wrap items-center gap-1.5 text-xs">
-                          <Badge tone="success" icon="users">{ev.counters.confirmed} подтв.</Badge>
+                          <Badge tone="success" icon="users">подтверждено {ev.counters.confirmed}</Badge>
                           <Show when={ev.counters.pending > 0}><Badge tone="warning" icon="clock">{ev.counters.pending} ждут решения</Badge></Show>
                           <Show when={ev.counters.waitlist > 0}><Badge icon="list">{ev.counters.waitlist} в ожидании</Badge></Show>
                         </div>
@@ -88,7 +87,6 @@ export default function OrganizerPage() {
                           {/* Вся карточка ведёт в мастер события; «Управлять» дублирует это явно и остаётся кнопкой для клавиатуры */}
                           <ButtonLink href={`/organizer/events/${ev.id}`} variant="primary" size="sm" icon="edit" class="flex-1 sm:flex-none" aria-label={`Управлять: ${ev.title}`}>Управлять</ButtonLink>
                         </div>
-                      </Card>
                     </li>
                   );
                 }}

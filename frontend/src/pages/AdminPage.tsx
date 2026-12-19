@@ -159,7 +159,7 @@ export default function AdminPage() {
 
   return (
     <div class="mx-auto flex w-full max-w-6xl flex-col gap-6 px-4 py-5 md:py-8">
-      <PageHeader title="Модерация" description="Проверка событий перед публикацией, заявки организаторов, пользователи и журнал действий." />
+      <PageHeader title="Модерация" />
       <div class="grid grid-cols-2 gap-2 md:gap-3">
         <StatTile label="Событий ждут проверки" icon="flag" tone={(eventsQ.data?.items.length ?? 0) > 0 ? "warning" : "success"} value={eventsQ.isPending ? "…" : String(eventsQ.data?.items.length ?? 0)} href="/admin?tab=events" />
         <StatTile label="Заявок организаторов" icon="user" tone={(appsQ.data?.items.length ?? 0) > 0 ? "warning" : "success"} value={appsQ.isPending ? "…" : String(appsQ.data?.items.length ?? 0)} href="/admin?tab=applications" />
@@ -176,21 +176,21 @@ export default function AdminPage() {
             <Show when={!eventsQ.isError} fallback={<ErrorState error={eventsQ.error} onRetry={() => void eventsQ.refetch()} />}>
               <Show when={!eventsQ.isPending} fallback={<Skeleton lines={4} />}>
                 <Show when={eventsQ.data?.items.length} fallback={<EmptyState icon="check-circle" title="Очередь пуста" description="Все события проверены. Новые появятся здесь, когда организатор отправит их на модерацию." />}>
-                  <ul class="flex flex-col gap-3">
+                  <ul class="flex flex-col divide-y divide-border border-y border-border">
                     <For each={eventsQ.data!.items}>
                       {(ev) => (
-                        <li><Card class="row-card flex flex-wrap items-center gap-3">
+                        <li class="row-card relative flex flex-wrap items-center gap-4 py-4">
                           {(() => { const l = dateLeafParts(ev.start_at); return <DateLeaf day={l.day} month={l.month} weekday={l.weekday} />; })()}
                           <div class="min-w-0 flex-1">
                             <div class="mb-1"><DisciplineBadge code={ev.discipline.code} title={ev.discipline.title} /></div>
-                            <A href={`/events/${ev.slug}`} class="row-link text-base font-bold text-fg no-underline hover:text-accent hover:no-underline">{ev.title}</A>
+                            <A href={`/events/${ev.slug}`} class="row-link text-base font-semibold text-fg hover:underline">{ev.title}</A>
                             <p class="mt-0.5 text-sm text-muted">Старт {formatDateTime(ev.start_at)}</p>
                           </div>
                           <div class="flex w-full gap-2 sm:w-auto">
                             <Button size="sm" variant="secondary" icon="x" class="flex-1 sm:flex-none" onClick={() => setRejectTarget({ kind: "event", id: ev.id, title: ev.title })}>Вернуть</Button>
                             <Button size="sm" variant="primary" icon="check" class="flex-1 sm:flex-none" onClick={() => void approveEvent(ev.id)}>Опубликовать</Button>
                           </div>
-                        </Card></li>
+                        </li>
                       )}
                     </For>
                   </ul>

@@ -2,7 +2,6 @@ import { Show, createSignal } from "solid-js";
 import { api, user } from "../../shared/api/session";
 import { ApiError } from "../../shared/api/client";
 import { Button } from "../../shared/ui/button";
-import { Card } from "../../shared/ui/display";
 import { TextArea } from "../../shared/ui/fields";
 import { Dialog } from "../../shared/ui/overlays";
 import { toast } from "../../shared/ui/toast";
@@ -32,11 +31,14 @@ export function OrganizerApplyCard() {
   // Заявка — только участнику (athlete): admin и organizer её не подают
   return (
     <Show when={user()?.role === "athlete"}>
-      <Card class="flex flex-wrap items-center gap-4 border-accent/40 bg-accent-soft">
-        <div class="min-w-0 flex-1"><h2 class="text-lg">Хотите проводить свои события?</h2><p class="text-sm text-muted">Станьте организатором: публикуйте старты, стройте маршруты, принимайте заявки и публикуйте протоколы.</p></div>
-        <Show when={!sent()} fallback={<span class="text-sm font-medium text-accent">Заявка на рассмотрении</span>}><Button onClick={() => setOpen(true)} icon="flag">Подать заявку</Button></Show>
-      </Card>
-      <Dialog open={open()} onOpenChange={setOpen} title="Заявка на статус организатора" description="Расскажите о своих планах — это поможет модератору принять решение.">
+      {/* Одна строка, не рекламный блок: кабинет открывают ради заявок на старты */}
+      <p class="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-muted">
+        <span>Проводите свои старты?</span>
+        <Show when={!sent()} fallback={<span class="font-medium text-fg">Заявка на статус организатора на рассмотрении</span>}>
+          <button type="button" class="min-h-tap font-medium text-fg underline decoration-border-strong underline-offset-[3px] hover:decoration-fg md:min-h-0" onClick={() => setOpen(true)}>Стать организатором</button>
+        </Show>
+      </p>
+      <Dialog open={open()} onOpenChange={setOpen} title="Заявка на статус организатора">
         <form class="flex flex-col gap-4" onSubmit={submit} novalidate>
           <TextArea label="Мотивация и опыт" required rows={6} maxLength={2000} value={text()} error={error()} onInput={(v) => { setText(v); setError(undefined); }} placeholder="Например: клуб «Вятские колёса», проводим любительские заезды с 2021 года…" />
           <div class="flex justify-end gap-2"><Button variant="ghost" onClick={() => setOpen(false)}>Отмена</Button><Button type="submit" loading={busy()}>Отправить</Button></div>

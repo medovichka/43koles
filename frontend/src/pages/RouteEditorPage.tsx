@@ -282,7 +282,7 @@ export default function RouteEditorPage() {
           </div>
 
           <section class="flex flex-col gap-1.5">
-            <h3 class="text-xs font-bold uppercase tracking-wide text-muted">Опорные точки</h3>
+            <h3 class="text-xs font-semibold text-muted">Опорные точки</h3>
             <For each={state().waypoints}>
               {(w, i) => (
                 <div class="flex items-center justify-between rounded-xl bg-surface-2 px-2.5 py-1 text-xs">
@@ -294,7 +294,7 @@ export default function RouteEditorPage() {
           </section>
 
           <section class="flex flex-col gap-1.5">
-            <h3 class="text-xs font-bold uppercase tracking-wide text-muted">Точка старта события</h3>
+            <h3 class="text-xs font-semibold text-muted">Точка старта события</h3>
             <Show when={state().waypoints[0]} fallback={<p class="text-xs text-muted">Поставьте первую опорную точку — она станет точкой старта события на карте.</p>}>
               {(w) => (
                 <div class="flex flex-col gap-2 rounded-lg bg-surface-2 p-2 text-xs">
@@ -307,7 +307,7 @@ export default function RouteEditorPage() {
           </section>
 
           <section class="flex flex-col gap-1.5">
-            <h3 class="text-xs font-bold uppercase tracking-wide text-muted">Контрольные точки / POI</h3>
+            <h3 class="text-xs font-semibold text-muted">Контрольные точки / POI</h3>
             <For each={state().points}>
               {(p) => (
                 <div class="flex items-center justify-between rounded-xl bg-surface-2 px-2.5 py-1 text-xs">
@@ -335,7 +335,7 @@ export default function RouteEditorPage() {
           <div ref={mapEl} class="min-h-[320px] flex-1" />
           <Show when={!state().waypoints.length}>
             <div class="pointer-events-none absolute inset-x-0 top-3 z-10 flex justify-center px-3">
-              <p class="flex items-center gap-2 rounded-full border border-border/70 bg-surface/95 px-4 py-2 text-sm font-semibold shadow-pop backdrop-blur">
+              <p class="flex items-center gap-2 rounded-md border border-border bg-bg px-4 py-2 text-sm font-medium shadow-pop">
                 <Icon name="map-pin" size={16} class="text-accent" />Нажмите на карту — первая точка станет стартом
               </p>
             </div>
@@ -349,7 +349,7 @@ export default function RouteEditorPage() {
       {/* Плавающее уведомление о сохранении: по центру снизу, не занимает место в сайдбаре */}
       <Show when={savedBanner() && savedRoute()}>
         {(r) => (
-          <div role="status" class="fixed bottom-4 left-1/2 z-50 flex w-[min(92vw,34rem)] -translate-x-1/2 flex-col gap-2 rounded-2xl border border-success/50 bg-surface p-4 shadow-card animate-slide-up">
+          <div role="status" class="fixed bottom-4 left-1/2 z-50 flex w-[min(92vw,34rem)] -translate-x-1/2 flex-col gap-2 rounded-md border border-success bg-bg p-4 shadow-pop animate-slide-up">
             <div class="flex items-start justify-between gap-3">
               <div>
                 <p class="font-semibold text-success">Маршрут сохранён</p>

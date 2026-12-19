@@ -1,11 +1,12 @@
 import { For, Show, createSignal } from "solid-js";
 import { formatKm, formatMeters } from "../../shared/lib/format";
 import { Card, Chip, EmptyState, ErrorState, Skeleton } from "../../shared/ui/display";
+import { SelectField } from "../../shared/ui/fields";
 import { DataTable, type Column } from "../../shared/ui/table";
 import { useStatsQuery } from "./api";
 
 const MONTHS = ["Янв", "Фев", "Мар", "Апр", "Май", "Июн", "Июл", "Авг", "Сен", "Окт", "Ноя", "Дек"];
-const Kpi = (p: { label: string; value: string }) => <div class="rounded-2xl border border-border/70 bg-surface px-4 py-3.5"><dt class="text-xs font-semibold uppercase tracking-wide text-muted">{p.label}</dt><dd class="mt-1 text-2xl font-extrabold tabular-nums">{p.value}</dd></div>;
+const Kpi = (p: { label: string; value: string }) => <div class="border-t-2 border-fg pt-2"><dt class="text-[0.8125rem] text-muted">{p.label}</dt><dd class="mt-1 font-display text-[1.75rem] font-semibold leading-none tabular-nums">{p.value}</dd></div>;
 
 export function StatsTab() {
   const [year, setYear] = createSignal<number | null>(null);
@@ -20,10 +21,8 @@ export function StatsTab() {
   ];
   return (
     <div class="flex flex-col gap-5">
-      <div class="flex flex-wrap gap-2" role="group" aria-label="Период статистики">
-        <Chip selected={year() === null} onToggle={() => setYear(null)}>За всё время</Chip>
-        <For each={years()}>{(y) => <Chip selected={year() === y} onToggle={() => setYear(y)}>{y}</Chip>}</For>
-      </div>
+      <SelectField label="Период" class="w-full sm:w-56" value={year() === null ? "" : String(year())} onChange={(v) => setYear(v ? Number(v) : null)}
+        options={[{ value: "", label: "За всё время" }, ...years().map((y) => ({ value: String(y), label: String(y) }))]} />
       <Show when={!q.isError} fallback={<ErrorState error={q.error} onRetry={() => void q.refetch()} />}>
         <Show when={q.data} fallback={<Skeleton lines={4} />}>
           {(s) => (

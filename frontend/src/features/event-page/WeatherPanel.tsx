@@ -42,7 +42,7 @@ export function WeatherPanel(props: { eventId: string; timezone: string }) {
               <Show when={s}>
                 <div class="flex items-center gap-4">
                   <Icon name={icon(s!.icon)} size={44} class="text-accent" label={s!.label ?? undefined} />
-                  <div><p class="text-3xl font-bold leading-none">{formatTemp(s!.temperature_c_start)}</p><p class="mt-1 text-sm text-muted">{s!.label}</p></div>
+                  <div><p class="text-3xl font-semibold leading-none">{formatTemp(s!.temperature_c_start)}</p><p class="mt-1 text-sm text-muted">{s!.label}</p></div>
                 </div>
                 <dl class="grid grid-cols-2 gap-x-4 gap-y-2 text-sm">
                   <div><dt class="text-muted">Ветер</dt><dd class="font-medium">{formatWind(s!.wind_speed_ms_max, s!.wind_dir_text)}</dd></div>
