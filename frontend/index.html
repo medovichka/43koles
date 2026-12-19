@@ -3,15 +3,19 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-    <meta name="theme-color" content="#0b0f14" />
+    <meta name="theme-color" content="#0a0d14" />
     <meta name="description" content="43Колеса — календарь велособытий Кировской области: шоссе, МТБ, гравий. Маршруты, регистрация, результаты." />
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
     <title>43Колеса — велособытия Кировской области</title>
-    <!-- Тема применяется до первого рендера, чтобы не было вспышки светлого фона -->
+    <!-- Тема применяется до первого рендера, чтобы не было вспышки «чужой» темы.
+         Логика повторяет app/theme.ts: режим из localStorage, по умолчанию — как в системе. -->
     <script>
       try {
-        var t = localStorage.getItem("kolesa.theme");
-        if (t === "light" || t === "dark") document.documentElement.setAttribute("data-theme", t);
+        var m = localStorage.getItem("kolesa.theme");
+        var t = m === "light" || m === "dark" ? m
+          : (window.matchMedia && window.matchMedia("(prefers-color-scheme: light)").matches ? "light" : "dark");
+        document.documentElement.setAttribute("data-theme", t);
+        if (t === "light") document.querySelector('meta[name="theme-color"]').setAttribute("content", "#ffffff");
       } catch (e) {}
     </script>
   </head>

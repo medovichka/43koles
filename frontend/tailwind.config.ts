@@ -21,13 +21,16 @@ export default {
         road: token("disc-road"), mtb: token("disc-mtb"), gravel: token("disc-gravel"),
       },
       fontFamily: {
-        sans: ["system-ui", "-apple-system", "Segoe UI", "Roboto", "Helvetica Neue", "Arial", "sans-serif"],
+        sans: ["Manrope Variable", "system-ui", "-apple-system", "Segoe UI", "Roboto", "Helvetica Neue", "Arial", "sans-serif"],
         mono: ["ui-monospace", "SFMono-Regular", "Menlo", "Consolas", "monospace"],
       },
       minHeight: { tap: "44px" },
       minWidth: { tap: "44px" },
-      borderRadius: { xl: "0.875rem" },
-      boxShadow: { card: "0 1px 2px rgb(0 0 0 / 0.25), 0 4px 16px rgb(0 0 0 / 0.18)" },
+      borderRadius: { xl: "0.875rem", "2xl": "1.125rem", "3xl": "1.5rem" },
+      boxShadow: {
+        card: "0 1px 2px rgb(var(--shadow) / calc(var(--shadow-alpha) * 0.6)), 0 4px 16px rgb(var(--shadow) / calc(var(--shadow-alpha) * 0.5))",
+        pop: "0 8px 32px rgb(var(--shadow) / var(--shadow-alpha))",
+      },
       keyframes: {
         shimmer: { "0%": { backgroundPosition: "-200% 0" }, "100%": { backgroundPosition: "200% 0" } },
         "slide-up": { from: { transform: "translateY(100%)" }, to: { transform: "translateY(0)" } },

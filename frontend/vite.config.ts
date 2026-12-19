@@ -22,7 +22,7 @@ export default defineConfig({
       "/files": api,
       "/share": api,
       "/sitemap.xml": api,
-      "/tiles": { target: tiles, rewrite: (p) => p.replace(/^\/tiles/, "") },
+      "/tiles": { target: tiles, changeOrigin: true, rewrite: (p) => p.replace(/^\/tiles/, "") },
     },
   },
   build: {
