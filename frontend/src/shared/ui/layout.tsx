@@ -45,13 +45,13 @@ export interface PageHeaderProps {
 export const PageHeader: Component<PageHeaderProps> = (props) => (
   <header class={cn("flex flex-col gap-3", props.class)}>
     <Show when={props.crumbs?.length}><Breadcrumbs items={props.crumbs!} /></Show>
-    <div class="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+    <div class="flex flex-col gap-4 border-b border-fg pb-4 sm:flex-row sm:items-end sm:justify-between">
       <div class="flex min-w-0 items-center gap-4">
         {props.leading}
         <div class="min-w-0">
           <Show when={props.eyebrow}><div class="mb-2 flex flex-wrap items-center gap-2">{props.eyebrow}</div></Show>
           <h1 class="text-balance break-words">{props.title}</h1>
-          <Show when={props.description}><p class="mt-1 max-w-3xl text-sm text-muted md:text-base">{props.description}</p></Show>
+          <Show when={props.description}><p class="mt-2 max-w-2xl text-[0.9375rem] text-muted">{props.description}</p></Show>
         </div>
       </div>
       <Show when={props.actions}>
@@ -83,35 +83,36 @@ export const Section: Component<{ title: string; description?: JSX.Element; acti
   );
 };
 
-/** Плитка показателя: крупное число + подпись (статистика кабинета, счётчики организатора и модератора) */
+/**
+ * Показатель: верхняя линейка, подпись, крупное узкое число — как строка итогового протокола.
+ * Без рамки и иконки-плитки: ряд показателей читается как таблица, а не как набор карточек.
+ */
 export const StatTile: Component<{ label: string; value: JSX.Element; icon?: IconName; hint?: JSX.Element; tone?: "default" | "accent" | "warning" | "success"; href?: string }> = (props) => {
-  const tone = () => ({ default: "text-fg", accent: "text-accent", warning: "text-warning", success: "text-success" })[props.tone ?? "default"];
+  const tone = () => ({ default: "text-fg", accent: "text-fg", warning: "text-warning", success: "text-success" })[props.tone ?? "default"];
   const body = () => (
     <>
-      <span class="flex items-center gap-1.5 text-xs font-medium uppercase tracking-wide text-muted">
-        <Show when={props.icon}><Icon name={props.icon!} size={14} /></Show>{props.label}
-      </span>
-      <span class={cn("text-2xl font-bold tabular-nums leading-tight", tone())}>{props.value}</span>
+      <span class="text-[0.8125rem] text-muted">{props.label}</span>
+      <span class={cn("font-display text-[1.75rem] font-semibold tabular-nums leading-none", tone())}>{props.value}</span>
       <Show when={props.hint}><span class="text-xs text-muted">{props.hint}</span></Show>
     </>
   );
-  const cls = "flex min-w-0 flex-col gap-1 rounded-xl border border-border bg-surface p-4";
+  const cls = "flex min-w-0 flex-col gap-1.5 border-t-2 border-fg pt-2";
   return (
     <Show when={props.href} fallback={<div class={cls}>{body()}</div>}>
-      <A href={props.href!} class={cn(cls, "text-fg no-underline transition-colors hover:border-border-strong hover:no-underline")}>{body()}</A>
+      <A href={props.href!} class={cn(cls, "group text-fg hover:border-border-strong")}>{body()}</A>
     </Show>
   );
 };
 
 /**
- * Листок календаря: день крупно, месяц и день недели мелко — дата читается первой при пролистывании ленты.
- * Значения приходят уже отформатированными в часовом поясе события (см. shared/lib/format.ts).
+ * Дата события: число крупно узким шрифтом в цвете дисциплины, под ним месяц и день недели.
+ * Без «листка календаря» в рамке: дата — самая крупная надпись строки, этого достаточно.
+ * tone — классы цвета дисциплины (text-road / text-mtb / text-gravel); значения — в часовом поясе события.
  */
 export const DateLeaf: Component<{ day: string; month: string; weekday?: string; tone?: string; class?: string; muted?: boolean }> = (props) => (
-  <div aria-hidden="true" class={cn("flex w-14 shrink-0 flex-col items-center justify-center overflow-hidden rounded-xl border border-border bg-bg text-center leading-none",
-    props.muted && "opacity-70", props.class)}>
-    <span class={cn("w-full py-1 text-[10px] font-semibold uppercase tracking-wide", props.tone ?? "bg-accent-soft text-accent")}>{props.month}</span>
-    <span class="pt-1.5 text-2xl font-bold tabular-nums text-fg">{props.day}</span>
-    <Show when={props.weekday}><span class="pb-1.5 pt-0.5 text-[11px] text-muted">{props.weekday}</span></Show>
+  <div aria-hidden="true" class={cn("flex w-12 shrink-0 flex-col leading-none", props.muted && "opacity-55", props.class)}>
+    <span class={cn("font-display text-[2rem] font-semibold tabular-nums", props.tone ?? "text-fg")}>{props.day}</span>
+    <span class="mt-1 text-xs font-medium text-fg">{props.month}</span>
+    <Show when={props.weekday}><span class="mt-0.5 text-xs text-muted">{props.weekday}</span></Show>
   </div>
 );

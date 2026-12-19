@@ -19,16 +19,18 @@
   }
   :is(input, textarea, select, button, [tabindex]):not([tabindex="-1"]) { scroll-margin-top: var(--header-h); }
   body { @apply min-h-screen bg-bg font-sans text-fg antialiased; margin: 0; }
-  :focus-visible { outline: 2px solid rgb(var(--accent)); outline-offset: 2px; }
-  ::selection { background: rgb(var(--accent) / 0.35); }
+  :focus-visible { outline: 2px solid rgb(var(--fg)); outline-offset: 2px; }
+  ::selection { background: rgb(var(--disc-road) / 0.35); }
   button, [role="button"], a, summary, select, input, textarea { -webkit-tap-highlight-color: transparent; }
-  /* Шкала заголовков v2: крупнее и плотнее — заголовок экрана читается первым */
-  h1 { @apply text-[1.75rem] font-extrabold leading-tight tracking-tight md:text-[2.25rem]; }
-  h2 { @apply text-xl font-bold tracking-tight; }
-  h3 { @apply text-base font-bold; }
-  body { font-feature-settings: "cv11", "ss01"; font-size: 15px; }
-  @media (min-width: 768px) { body { font-size: 16px; } }
-  a { @apply text-accent underline-offset-2 hover:underline; }
+  /* Шкала v3: заголовок экрана — узкий гротеск (Roboto Condensed), остальное — Golos Text; две насыщенности */
+  h1 { @apply font-display text-[2rem] font-semibold leading-[1.05] md:text-[2.5rem]; letter-spacing: -0.01em; }
+  h2 { @apply text-lg font-semibold; }
+  h3 { @apply text-[0.9375rem] font-semibold; }
+  body { font-size: 15px; font-variant-numeric: tabular-nums; }
+  @media (min-width: 768px) { body { font-size: 15px; } }
+  /* Ссылки в тексте — подчёркнутые (акцент монохромный, цветом их не отличить) */
+  a { color: inherit; text-decoration: none; }
+  a:not([class]), .rich-text a, a.link { @apply text-fg underline decoration-border-strong underline-offset-[3px] hover:decoration-fg; }
   table { border-collapse: collapse; }
   @media (prefers-reduced-motion: reduce) {
     *, *::before, *::after { animation-duration: 0.001ms !important; animation-iteration-count: 1 !important; transition-duration: 0.001ms !important; scroll-behavior: auto !important; }
@@ -123,7 +125,8 @@
  * анимаций нет, остаётся видимая тонкая полоса прокрутки (.scroll-thin). */
 @property --fade-start { syntax: "<length>"; inherits: false; initial-value: 0px; }
 @property --fade-end { syntax: "<length>"; inherits: false; initial-value: 0px; }
-.fade-x {
+.fade-x::-webkit-scrollbar { display: none; }
+.fade-x { scrollbar-width: none;
   --fade-size: 2.5rem;
   --fade-dir: right;
   --fade-start-pos: 0;

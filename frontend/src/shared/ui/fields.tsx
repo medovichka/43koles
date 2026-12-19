@@ -5,9 +5,9 @@ import { Icon } from "./icon";
 
 /** Поле с невалидным значением (aria-invalid или нативный :user-invalid) — красная рамка (правило в index.css). */
 export const inputClass =
-  "block w-full min-h-tap rounded-xl border border-border-strong/80 bg-bg px-3.5 py-2 text-base text-fg placeholder:text-muted/80 " +
-  "transition-[border-color,box-shadow] hover:border-border-strong focus-visible:border-accent focus-visible:outline-none " +
-  "focus-visible:ring-4 focus-visible:ring-accent/20 disabled:cursor-not-allowed disabled:opacity-50 " +
+  "block w-full min-h-tap rounded-md border border-border-strong/70 bg-bg px-3 py-2 text-base text-fg placeholder:text-muted/80 " +
+  "transition-[border-color,box-shadow] hover:border-border-strong focus-visible:border-fg focus-visible:outline-none " +
+  "focus-visible:ring-1 focus-visible:ring-fg disabled:cursor-not-allowed disabled:opacity-50 " +
   "aria-[invalid=true]:border-danger";
 
 export interface FieldShellProps {
@@ -196,7 +196,7 @@ export const Checkbox: Component<CheckboxProps> = (props) => {
           id={id} type="checkbox" name={props.name} checked={props.checked} disabled={props.disabled}
           ref={(el) => { el.setCustomValidity(props.error ?? ""); props.ref?.(el); }}
           {...errorProps(props.error, errId, props.hint ? `${id}-hint` : undefined)}
-          class="mt-0.5 h-5 w-5 shrink-0 rounded border-border-strong accent-[rgb(var(--accent))]" onChange={(e) => props.onChange(e.currentTarget.checked)}
+          class="mt-0.5 h-5 w-5 shrink-0 rounded border-border-strong accent-[rgb(var(--fg))]" onChange={(e) => props.onChange(e.currentTarget.checked)}
         />
         <span class="text-fg">{props.label}<Show when={props.hint}><span id={`${id}-hint`} class="mt-0.5 block text-xs text-muted">{props.hint}</span></Show></span>
       </label>
@@ -239,12 +239,12 @@ export function Segmented<V extends string>(props: SegmentedProps<V>) {
     globalThis.requestAnimationFrame?.(() => group.querySelectorAll<HTMLButtonElement>('[role="radio"]')[(from + dir + opts.length) % opts.length]?.focus());
   };
   return (
-    <div ref={group} role="radiogroup" aria-label={props.label} class={cn("inline-flex rounded-xl border border-border-strong bg-surface p-1", props.class)}
+    <div ref={group} role="radiogroup" aria-label={props.label} class={cn("inline-flex rounded-md border border-border-strong/70 bg-bg p-0.5", props.class)}
       onKeyDown={(e) => { if (e.key === "ArrowRight" || e.key === "ArrowDown") { e.preventDefault(); move(1); } else if (e.key === "ArrowLeft" || e.key === "ArrowUp") { e.preventDefault(); move(-1); } }}>
       <For each={props.options}>
         {(o) => (
           <button type="button" role="radio" aria-checked={props.value === o.value} tabindex={props.value === o.value ? 0 : -1}
-            class={cn("inline-flex min-h-tap items-center gap-1.5 rounded-lg px-3 text-sm font-medium transition-colors md:min-h-[40px]",
+            class={cn("inline-flex min-h-tap items-center gap-1.5 rounded px-3 text-sm font-medium transition-colors md:min-h-9",
               props.value === o.value ? "bg-accent text-accent-fg" : "text-fg hover:bg-surface-2")}
             onClick={() => props.onChange(o.value)}>
             {o.icon}{o.label}

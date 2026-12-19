@@ -34,10 +34,10 @@ const align = { left: "text-left", right: "text-right", center: "text-center" };
 export function DataTable<T>(props: DataTableProps<T>) {
   return (
     <Show when={props.rows.length > 0} fallback={props.empty}>
-      <div role="region" aria-label={props.caption} tabindex="0" class={cn("scroll-thin table-scroll overflow-x-auto rounded-2xl border border-border/70", props.class)}>
+      <div role="region" aria-label={props.caption} tabindex="0" class={cn("scroll-thin table-scroll overflow-x-auto border-y border-border", props.class)}>
         <table class="table-split w-full min-w-max text-sm">
           <caption class="visually-hidden">{props.caption}</caption>
-          <thead class="text-xs uppercase tracking-wide text-muted">
+          <thead class="text-xs text-muted">
             <tr>
               <For each={props.columns}>
                 {(c) => <th scope="col" class={cn("px-3 py-2.5 font-semibold", align[c.align ?? "left"], c.hideBelow && hide[c.hideBelow])}>{c.header}</th>}

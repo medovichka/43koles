@@ -53,13 +53,13 @@ export function ToastRegion() {
 
 function ToastView(props: { item: ToastItem; role: "status" | "alert" }) {
   return (
-    <div role={props.role} class={cn("pointer-events-auto flex w-full max-w-md items-start gap-3 rounded-2xl border bg-surface px-4 py-3 shadow-pop animate-slide-up", TONE[props.item.tone])}>
+    <div role={props.role} class={cn("pointer-events-auto flex w-full max-w-md items-start gap-3 rounded-md border bg-bg px-4 py-3 shadow-pop animate-slide-up", TONE[props.item.tone])}>
       <Icon name={ICON[props.item.tone]} size={20} class="mt-0.5" />
       <p class="flex-1 text-sm text-fg">{props.item.message}</p>
       <Show when={props.item.action}>
-        {(a) => <button type="button" class="min-h-11 rounded-md px-2 text-sm font-semibold text-accent hover:bg-surface-2 md:min-h-9" onClick={() => { a().onClick(); dismiss(props.item.id); }}>{a().label}</button>}
+        {(a) => <button type="button" class="min-h-11 rounded-md px-2 text-sm font-semibold text-fg underline underline-offset-2 hover:bg-surface-2 md:min-h-9" onClick={() => { a().onClick(); dismiss(props.item.id); }}>{a().label}</button>}
       </Show>
-      <button type="button" aria-label="Закрыть уведомление" class="-mr-1 inline-flex h-11 w-11 items-center justify-center rounded-full text-muted hover:bg-surface-2 md:h-8 md:w-8" onClick={() => dismiss(props.item.id)}>
+      <button type="button" aria-label="Закрыть уведомление" class="-mr-1 inline-flex h-11 w-11 items-center justify-center rounded-md text-muted hover:bg-surface-2 md:h-8 md:w-8" onClick={() => dismiss(props.item.id)}>
         <Icon name="x" size={16} />
       </button>
     </div>

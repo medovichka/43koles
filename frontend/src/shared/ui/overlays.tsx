@@ -7,7 +7,7 @@ import { Button } from "./button";
 import { Icon, type IconName } from "./icon";
 
 const overlayCls = "fixed inset-0 z-50 bg-black/55 backdrop-blur-sm animate-fade-in";
-const closeCls = "inline-flex h-11 w-11 items-center justify-center rounded-full text-muted hover:bg-surface-2 hover:text-fg";
+const closeCls = "inline-flex h-11 w-11 items-center justify-center rounded-md text-muted hover:bg-surface-2 hover:text-fg";
 
 export interface DialogProps {
   open: boolean;
@@ -27,12 +27,12 @@ export const Dialog: Component<DialogProps> = (props) => {
       <KDialog.Portal>
         <KDialog.Overlay class={overlayCls} />
         <div class="fixed inset-0 z-50 flex items-end justify-center p-0 sm:items-center sm:p-4">
-          <KDialog.Content class={cn("flex max-h-[92dvh] w-full flex-col rounded-t-3xl border border-border/70 bg-surface shadow-pop animate-slide-up sm:rounded-3xl sm:animate-fade-in", width())}>
+          <KDialog.Content class={cn("flex max-h-[92dvh] w-full flex-col rounded-t-xl border border-border bg-bg shadow-pop animate-slide-up sm:rounded-lg sm:animate-fade-in", width())}>
             {/* «ручка» нижнего листа на телефоне — подсказка, что окно можно закрыть */}
             <span aria-hidden="true" class="mx-auto mt-2 h-1 w-10 rounded-full bg-border-strong/60 sm:hidden" />
             <div class="flex items-start justify-between gap-3 px-6 pb-2 pt-4">
               <div>
-                <KDialog.Title class="text-xl font-bold tracking-tight">{props.title}</KDialog.Title>
+                <KDialog.Title class="text-xl font-semibold tracking-tight">{props.title}</KDialog.Title>
                 <Show when={props.description}><KDialog.Description class="mt-0.5 text-sm text-muted">{props.description}</KDialog.Description></Show>
               </div>
               <KDialog.CloseButton class={closeCls} aria-label="Закрыть"><Icon name="x" size={20} /></KDialog.CloseButton>
@@ -61,16 +61,16 @@ export const Drawer: Component<DrawerProps> = (props) => {
     switch (props.side ?? "responsive") {
       case "right": return "inset-y-0 right-0 w-full max-w-md animate-slide-in-right";
       case "left": return "inset-y-0 left-0 w-full max-w-md";
-      default: return "inset-x-0 bottom-0 max-h-[88dvh] rounded-t-3xl animate-slide-up md:inset-y-0 md:left-auto md:right-0 md:max-h-none md:w-[420px] md:rounded-none md:animate-slide-in-right";
+      default: return "inset-x-0 bottom-0 max-h-[88dvh] rounded-t-xl animate-slide-up md:inset-y-0 md:left-auto md:right-0 md:max-h-none md:w-[420px] md:rounded-none md:animate-slide-in-right";
     }
   };
   return (
     <KDialog open={props.open} onOpenChange={props.onOpenChange} modal>
       <KDialog.Portal>
         <KDialog.Overlay class={overlayCls} />
-        <KDialog.Content class={cn("fixed z-50 flex flex-col border border-border/70 bg-surface shadow-pop", pos())}>
+        <KDialog.Content class={cn("fixed z-50 flex flex-col border border-border bg-bg shadow-pop", pos())}>
           <div class="flex items-center justify-between gap-3 border-b border-border/70 px-5 py-3">
-            <KDialog.Title class="text-xl font-bold tracking-tight">{props.title}</KDialog.Title>
+            <KDialog.Title class="text-xl font-semibold tracking-tight">{props.title}</KDialog.Title>
             <KDialog.CloseButton class={closeCls} aria-label="Закрыть"><Icon name="x" size={20} /></KDialog.CloseButton>
           </div>
           <div class="scroll-thin flex-1 overflow-y-auto px-5 py-5">{props.children}</div>
@@ -136,7 +136,7 @@ export const Tabs: Component<TabsProps> = (props) => {
   const visibleItems = createMemo(() => props.items.filter((i) => !i.hidden));
   return (
   <KTabs value={props.value} onChange={props.onChange} class={props.class}>
-    <KTabs.List aria-label={props.label} class="scroll-thin fade-x -mx-4 flex gap-1 overflow-x-auto px-4 md:mx-0 md:w-fit md:max-w-full md:rounded-full md:bg-surface-2/70 md:p-1">
+    <KTabs.List aria-label={props.label} class="flex flex-wrap gap-x-5 gap-y-0 border-b border-border">
       <For each={visibleItems()}>
         {(t) => (
           <KTabs.Trigger value={t.value}
@@ -144,9 +144,9 @@ export const Tabs: Component<TabsProps> = (props) => {
               const el = e.currentTarget as HTMLElement;
               requestAnimationFrame(() => el.scrollIntoView({ block: "nearest", inline: "nearest" }));
             }}
-            class="inline-flex min-h-tap shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border border-border px-4 text-sm font-semibold text-muted transition-colors hover:text-fg data-[selected]:border-transparent data-[selected]:bg-fg data-[selected]:text-bg md:min-h-9 md:border-transparent md:data-[selected]:bg-surface md:data-[selected]:text-fg md:data-[selected]:shadow-card">
+            class="-mb-px inline-flex min-h-tap shrink-0 items-center gap-1.5 whitespace-nowrap border-b-2 border-transparent text-[0.9375rem] font-medium text-muted transition-colors hover:text-fg data-[selected]:border-fg data-[selected]:text-fg">
             <Show when={t.icon}><Icon name={t.icon!} size={16} /></Show>{t.label}
-            <Show when={t.count !== undefined}><span class="min-w-5 rounded-full bg-accent px-1.5 text-center text-[11px] font-bold leading-5 text-accent-fg">{t.count}</span></Show>
+            <Show when={t.count !== undefined}><span class="text-[0.8125rem] tabular-nums text-muted">{t.count}</span></Show>
           </KTabs.Trigger>
         )}
       </For>

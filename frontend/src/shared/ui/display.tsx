@@ -15,8 +15,8 @@ export const Chip: Component<ChipProps> = (props) => {
   return (
     <button
       type="button" aria-pressed={!!l.selected} onClick={() => l.onToggle?.(!l.selected)}
-      class={cn("inline-flex min-h-tap items-center gap-1.5 whitespace-nowrap rounded-full border px-3.5 text-sm font-semibold transition-colors md:min-h-9",
-        l.selected ? "border-transparent bg-fg text-bg" : "border-border bg-surface text-fg hover:border-border-strong", l.class)}
+      class={cn("inline-flex min-h-tap items-center gap-1.5 whitespace-nowrap rounded-md border px-3 text-sm font-medium transition-colors md:min-h-8",
+        l.selected ? "border-fg bg-fg text-bg" : "border-border-strong/50 bg-bg text-fg hover:border-border-strong", l.class)}
       {...rest}
     >
       <Show when={l.selected}><Icon name="check" size={14} /></Show>
@@ -28,31 +28,33 @@ export const Chip: Component<ChipProps> = (props) => {
 
 // ───────────── Badge ─────────────
 export type Tone = "neutral" | "accent" | "success" | "warning" | "danger";
+// v3: бейдж — только для статуса; без заливки-«пилюли», текст в цвете статуса + иконка (не только цвет)
 const toneClass: Record<Tone, string> = {
-  neutral: "bg-surface-2 text-fg", accent: "bg-accent-soft text-accent",
-  success: "bg-success/15 text-success", warning: "bg-warning/15 text-warning",
-  danger: "bg-danger/15 text-danger",
+  neutral: "text-muted", accent: "text-fg",
+  success: "text-success", warning: "text-warning",
+  danger: "text-danger",
 };
 export const Badge: Component<{ tone?: Tone; icon?: IconName; class?: string; children: JSX.Element }> = (props) => (
-  <span class={cn("inline-flex items-center gap-1 whitespace-nowrap rounded-md px-2 py-0.5 text-xs font-semibold", toneClass[props.tone ?? "neutral"], props.class)}>
-    <Show when={props.icon}><Icon name={props.icon!} size={12} /></Show>
+  <span class={cn("inline-flex items-center gap-1 whitespace-nowrap text-[0.8125rem] font-medium", toneClass[props.tone ?? "neutral"], props.class)}>
+    <Show when={props.icon}><Icon name={props.icon!} size={14} /></Show>
     {props.children}
   </span>
 );
 
 // ───────────── Дисциплина: цвет + иконка + текст (не только цвет) ─────────────
 const DISC: Record<string, { icon: IconName; text: string; border: string }> = {
-  road: { icon: "road", text: "text-road", border: "bg-road/15" },
-  mtb: { icon: "mountain", text: "text-mtb", border: "bg-mtb/15" },
-  gravel: { icon: "layers", text: "text-gravel", border: "bg-gravel/15" },
+  road: { icon: "road", text: "text-road", border: "bg-road" },
+  mtb: { icon: "mountain", text: "text-mtb", border: "bg-mtb" },
+  gravel: { icon: "layers", text: "text-gravel", border: "bg-gravel" },
 };
 export const disciplineText = (code: string): string => DISC[code]?.text ?? "text-accent";
 export const disciplineIcon = (code: string): IconName => DISC[code]?.icon ?? "bike";
 export const DisciplineBadge: Component<{ code: string; title: string; class?: string }> = (props) => {
-  const d = () => DISC[props.code] ?? { icon: "bike" as IconName, text: "text-accent", border: "bg-accent-soft" };
+  // Подпись фирменного вида: отрезок «трека» в цвете дисциплины + название (цвет — не единственный носитель)
+  const d = () => DISC[props.code] ?? { icon: "bike" as IconName, text: "text-fg", border: "bg-fg" };
   return (
-    <span class={cn("inline-flex items-center gap-1 rounded-md px-2 py-0.5 text-xs font-bold", d().text, d().border, props.class)}>
-      <Icon name={d().icon} size={12} />{props.title}
+    <span class={cn("inline-flex items-center gap-1.5 whitespace-nowrap text-[0.8125rem] font-medium text-fg", props.class)}>
+      <span aria-hidden="true" class={cn("h-[3px] w-4 rounded-full", d().border)} />{props.title}
     </span>
   );
 };
@@ -60,7 +62,7 @@ export const DisciplineBadge: Component<{ code: string; title: string; class?: s
 // ───────────── Card, Skeleton, Progress ─────────────
 export const Card: Component<JSX.HTMLAttributes<HTMLDivElement> & { padded?: boolean }> = (props) => {
   const [l, rest] = splitProps(props, ["class", "children", "padded"]);
-  return <div class={cn("rounded-2xl border border-border/70 bg-surface shadow-card", l.padded !== false && "p-4 md:p-6", l.class)} {...rest}>{l.children}</div>;
+  return <div class={cn("rounded-lg border border-border bg-bg", l.padded !== false && "p-4 md:p-5", l.class)} {...rest}>{l.children}</div>;
 };
 
 export const Skeleton: Component<{ class?: string; lines?: number }> = (props) => (
@@ -74,41 +76,42 @@ export const ProgressBar: Component<{ value: number; max?: number; label: string
   const pct = () => Math.max(0, Math.min(100, (props.value / max()) * 100));
   const bar = { accent: "bg-accent", danger: "bg-danger", warning: "bg-warning", success: "bg-success" };
   return (
-    <div role="progressbar" aria-label={props.label} aria-valuemin={0} aria-valuemax={max()} aria-valuenow={Math.round(props.value)} class={cn("h-2 w-full overflow-hidden rounded-full bg-surface-2", props.class)}>
-      <div class={cn("h-full rounded-full transition-[width] duration-300", bar[props.tone ?? "accent"])} style={{ width: `${pct()}%` }} />
+    <div role="progressbar" aria-label={props.label} aria-valuemin={0} aria-valuemax={max()} aria-valuenow={Math.round(props.value)} class={cn("h-1.5 w-full overflow-hidden rounded-sm bg-surface-2", props.class)}>
+      {/* transform вместо width: полоса не перестраивает раскладку на каждом кадре */}
+      <div class={cn("h-full w-full origin-left transition-transform duration-300", bar[props.tone ?? "accent"])} style={{ transform: `scaleX(${pct() / 100})` }} />
     </div>
   );
 };
 
 // ───────────── Пустое состояние / ошибка ─────────────
 export const EmptyState: Component<{ icon?: IconName; title: string; description?: JSX.Element; action?: JSX.Element; class?: string }> = (props) => (
-  <div class={cn("flex flex-col items-center gap-3 rounded-2xl border border-dashed border-border bg-surface/50 px-6 py-14 text-center", props.class)}>
-    <span class="flex h-14 w-14 items-center justify-center rounded-2xl bg-accent-soft text-accent"><Icon name={props.icon ?? "search"} size={26} /></span>
-    <h3>{props.title}</h3>
+  <div class={cn("flex flex-col items-start gap-2 border-t border-border py-8", props.class)}>
+    <Icon name={props.icon ?? "search"} size={22} class="text-muted" />
+    <h3 class="text-base">{props.title}</h3>
     <Show when={props.description}><p class="max-w-md text-sm text-muted">{props.description}</p></Show>
-    {props.action}
+    <Show when={props.action}><div class="mt-2">{props.action}</div></Show>
   </div>
 );
 
 export const ErrorState: Component<{ title?: string; error?: unknown; onRetry?: () => void; class?: string }> = (props) => {
   const message = () => (props.error instanceof Error ? props.error.message : "Не удалось загрузить данные.");
   return (
-    <div role="alert" class={cn("flex flex-col items-center gap-3 rounded-2xl border border-danger/30 bg-danger/5 px-6 py-12 text-center", props.class)}>
-      <span class="flex h-14 w-14 items-center justify-center rounded-2xl bg-danger/15 text-danger"><Icon name="alert" size={26} /></span>
-      <h3>{props.title ?? "Что-то пошло не так"}</h3>
+    <div role="alert" class={cn("flex flex-col items-start gap-2 border-t-2 border-danger py-8", props.class)}>
+      <Icon name="alert" size={22} class="text-danger" />
+      <h3 class="text-base">{props.title ?? "Не удалось загрузить"}</h3>
       <p class="max-w-md text-sm text-muted">{message()}</p>
-      <Show when={props.onRetry}><Button variant="secondary" icon="refresh" onClick={props.onRetry}>Повторить</Button></Show>
+      <Show when={props.onRetry}><div class="mt-2"><Button variant="secondary" icon="refresh" onClick={props.onRetry}>Повторить</Button></div></Show>
     </div>
   );
 };
 
 export const Alert: Component<{ tone?: "info" | "warning" | "danger" | "success"; title?: string; children: JSX.Element; class?: string }> = (props) => {
   const tone = () => props.tone ?? "info";
-  const cls = { info: "border-accent/25 bg-accent-soft/70 text-fg", warning: "border-warning/30 bg-warning/10 text-fg", danger: "border-danger/30 bg-danger/10 text-fg", success: "border-success/30 bg-success/10 text-fg" };
+  const cls = { info: "border-border-strong bg-surface text-fg", warning: "border-warning bg-warning/5 text-fg", danger: "border-danger bg-danger/5 text-fg", success: "border-success bg-success/5 text-fg" };
   const icon: Record<string, IconName> = { info: "info", warning: "alert", danger: "x-circle", success: "check-circle" };
-  const iconColor = { info: "text-accent", warning: "text-warning", danger: "text-danger", success: "text-success" };
+  const iconColor = { info: "text-muted", warning: "text-warning", danger: "text-danger", success: "text-success" };
   return (
-    <div role={tone() === "danger" || tone() === "warning" ? "alert" : "status"} class={cn("flex gap-3 rounded-2xl border p-3.5 text-sm", cls[tone()], props.class)}>
+    <div role={tone() === "danger" || tone() === "warning" ? "alert" : "status"} class={cn("flex gap-3 rounded-md border-l-[3px] px-3.5 py-3 text-sm", cls[tone()], props.class)}>
       <Icon name={icon[tone()]!} size={20} class={cn("mt-0.5", iconColor[tone()])} />
       <div><Show when={props.title}><p class="font-semibold">{props.title}</p></Show>{props.children}</div>
     </div>

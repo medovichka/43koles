@@ -21,14 +21,17 @@ export default {
         road: token("disc-road"), mtb: token("disc-mtb"), gravel: token("disc-gravel"),
       },
       fontFamily: {
-        sans: ["Manrope Variable", "system-ui", "-apple-system", "Segoe UI", "Roboto", "Helvetica Neue", "Arial", "sans-serif"],
+        sans: ["Golos Text Variable", "system-ui", "-apple-system", "Segoe UI", "Roboto", "Helvetica Neue", "Arial", "sans-serif"],
+        display: ["Roboto Condensed Variable", "Arial Narrow", "system-ui", "sans-serif"],
         mono: ["ui-monospace", "SFMono-Regular", "Menlo", "Consolas", "monospace"],
       },
       minHeight: { tap: "44px" },
       minWidth: { tap: "44px" },
-      borderRadius: { xl: "0.875rem", "2xl": "1.125rem", "3xl": "1.5rem" },
+      // Один малый радиус (6–8px), вложенный правильно: крупные «пузыри» rounded-2xl/3xl сведены к 8–10px
+      borderRadius: { DEFAULT: "0.25rem", md: "0.375rem", lg: "0.5rem", xl: "0.5rem", "2xl": "0.5rem", "3xl": "0.625rem" },
       boxShadow: {
-        card: "0 1px 2px rgb(var(--shadow) / calc(var(--shadow-alpha) * 0.6)), 0 4px 16px rgb(var(--shadow) / calc(var(--shadow-alpha) * 0.5))",
+        // Тени только у всплывающего (меню, диалоги, тосты); карточки на странице — без тени
+        card: "none",
         pop: "0 8px 32px rgb(var(--shadow) / var(--shadow-alpha))",
       },
       keyframes: {

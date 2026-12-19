@@ -7,21 +7,22 @@ import { Icon, type IconName } from "./icon";
 type Variant = "primary" | "secondary" | "ghost" | "danger";
 type Size = "sm" | "md" | "lg";
 
-// v2: «таблетки», полужирный текст, лёгкое нажатие (scale) — кнопка ощущается кнопкой и на телефоне
+// v3: прямоугольник с малым радиусом, без свечения; основная кнопка — инверсная (акцент = цвет текста).
+// Нажатие — смена фона, без scale (масштаб «прыгающих» кнопок — шаблонный приём).
 const base =
-  "inline-flex select-none items-center justify-center gap-2 rounded-full font-semibold tracking-[-0.005em] " +
-  "transition-[background-color,border-color,color,transform,box-shadow] duration-150 active:scale-[0.98] " +
-  "disabled:cursor-not-allowed disabled:opacity-50 disabled:active:scale-100 aria-busy:cursor-progress";
+  "inline-flex select-none items-center justify-center gap-2 rounded-md font-medium " +
+  "transition-[background-color,border-color,color] duration-100 " +
+  "disabled:cursor-not-allowed disabled:opacity-45 aria-busy:cursor-progress";
 const variants: Record<Variant, string> = {
-  primary: "bg-accent text-accent-fg shadow-[0_1px_0_rgb(255_255_255/0.15)_inset,0_6px_16px_-6px_rgb(var(--accent)/0.6)] hover:bg-accent/90",
-  secondary: "border border-border-strong/70 bg-surface text-fg hover:border-border-strong hover:bg-surface-2",
-  ghost: "text-fg hover:bg-surface-2",
+  primary: "bg-fg text-bg hover:bg-fg/85 active:bg-fg/75",
+  secondary: "border border-border-strong/80 bg-bg text-fg hover:bg-surface-2 active:bg-surface-2",
+  ghost: "text-fg hover:bg-surface-2 active:bg-surface-2",
   danger: "bg-danger text-danger-fg hover:bg-danger/90",
 };
 const sizes: Record<Size, string> = {
-  sm: "min-h-tap px-3.5 text-sm md:min-h-9",   // на телефоне 44px, с указателя (md) — компактнее
-  md: "min-h-tap px-5 text-sm",
-  lg: "min-h-12 px-7 text-base",
+  sm: "min-h-tap px-3 text-sm md:min-h-8",   // на телефоне 44px, с указателя (md) — компактнее
+  md: "min-h-tap px-4 text-sm md:min-h-10",
+  lg: "min-h-12 px-6 text-base",
 };
 
 export const buttonClass = (variant: Variant = "primary", size: Size = "md", extra?: string): string => cn(base, variants[variant], sizes[size], extra);
@@ -100,7 +101,7 @@ export interface ButtonLinkProps {
 
 /** Ссылка, выглядящая как кнопка (навигация — это <a>, а не <button>) */
 export const ButtonLink: Component<ButtonLinkProps> = (props) => {
-  const cls = () => cn(buttonClass(props.variant ?? "secondary", props.size, props.class), "no-underline hover:no-underline", props.fullWidth && "w-full");
+  const cls = () => cn(buttonClass(props.variant ?? "secondary", props.size, props.class), "no-underline", props.fullWidth && "w-full");
   const content = () => (<>{props.icon && <Icon name={props.icon} size={18} />}{props.children}</>);
   return (
     <Show when={props.external} fallback={<A href={props.href} class={cls()} aria-label={props["aria-label"]}>{content()}</A>}>
