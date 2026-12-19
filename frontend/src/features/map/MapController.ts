@@ -440,8 +440,10 @@ export async function createMapController(el: HTMLElement, opts: MapOptions = {}
 
   function buildWaypointEl(idx: number): HTMLElement {
     const el = document.createElement("span");
-    el.className = "kmap-wp";
-    el.textContent = String(idx + 1);
+    // Первая опорная точка — старт события: отдельный вид и подпись, чтобы это было видно на карте
+    el.className = idx === 0 ? "kmap-wp kmap-wp--start" : "kmap-wp";
+    el.textContent = idx === 0 ? "С" : String(idx + 1);
+    el.title = idx === 0 ? "Старт" : `Точка ${idx + 1}`;
     return el;
   }
 

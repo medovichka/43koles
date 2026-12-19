@@ -213,22 +213,27 @@ export default function RouteEditorPage() {
       setSavedDirty(false);
       setSavedBanner(true);
       void qc.invalidateQueries({ queryKey: qk.routes.mine });
-      toast.success(`Маршрут сохранён (${formatKm(out.distance_km, 1)}, набор ${formatMeters(out.ascent_m)})`);
+      // Первая опорная точка — старт события: применяется при сохранении, без отдельного шага
+      const startOk = await applyStartPoint({ silent: true });
+      toast.success(`Маршрут сохранён (${formatKm(out.distance_km, 1)}, набор ${formatMeters(out.ascent_m)})${startOk ? ", старт события — первая точка" : ""}`);
     } catch (err) { toast.error(err instanceof Error ? err.message : "Не удалось сохранить маршрут"); }
     finally { setSaving(false); }
   };
 
   /** Первая опорная точка маршрута — точка старта события на карте. */
-  const applyStartPoint = async () => {
+  const applyStartPoint = async (opts: { silent?: boolean } = {}): Promise<boolean> => {
     const w = state().waypoints[0];
-    if (!w) return;
-    if (!params.id) return toast.error("Событие не найдено");
+    if (!w || !params.id) return false;
     try {
       await api.patch(`/organizer/events/${params.id}`, { start_point: { lat: Number(w.lat.toFixed(6)), lon: Number(w.lon.toFixed(6)) } });
       void qc.invalidateQueries({ queryKey: qk.organizer.event(params.id) });
       void qc.invalidateQueries({ queryKey: qk.events.all });
-      toast.success("Точка старта события установлена по первой опорной точке");
-    } catch (err) { toast.error(err instanceof Error ? err.message : "Не удалось сохранить точку старта"); }
+      if (!opts.silent) toast.success("Точка старта события установлена по первой опорной точке");
+      return true;
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Не удалось сохранить точку старта");
+      return false;
+    }
   };
 
   const modeOptions = createMemo(() => [
@@ -294,7 +299,8 @@ export default function RouteEditorPage() {
               {(w) => (
                 <div class="flex flex-col gap-2 rounded-lg bg-surface-2 p-2 text-xs">
                   <span class="tabular-nums">Первая опорная точка: <b class="text-fg">{w().lat.toFixed(4)}, {w().lon.toFixed(4)}</b></span>
-                  <Button size="sm" variant="secondary" icon="map-pin" disabled={!params.id} onClick={() => void applyStartPoint()}>Сделать точкой старта</Button>
+                  <span class="text-muted">Станет стартом события при сохранении маршрута.</span>
+                  <Button size="sm" variant="ghost" icon="map-pin" disabled={!params.id} onClick={() => void applyStartPoint()}>Применить сейчас</Button>
                 </div>
               )}
             </Show>

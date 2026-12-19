@@ -60,6 +60,7 @@
 /* Маркеры и кластеры карты (цвета — токены дисциплин, адаптируются к теме) */
 .kmap-cluster { display: flex; align-items: center; justify-content: center; width: 40px; height: 40px; border-radius: 9999px; background: rgb(var(--accent)); color: rgb(var(--accent-fg)); font-weight: 700; border: 3px solid rgb(var(--bg)); box-shadow: 0 2px 8px rgb(0 0 0 / 0.5); }
 .kmap-wp { display: flex; align-items: center; justify-content: center; width: 28px; height: 28px; border-radius: 9999px; background: rgb(var(--accent)); color: rgb(var(--accent-fg)); font-size: 12px; font-weight: 700; border: 2px solid rgb(var(--bg)); box-shadow: 0 1px 4px rgb(0 0 0 / 0.5); }
+.kmap-wp--start { width: 32px; height: 32px; background: rgb(var(--success)); color: rgb(var(--bg)); font-size: 13px; }
 .kmap-cp { display: flex; align-items: center; justify-content: center; width: 26px; height: 26px; border-radius: 6px; background: rgb(var(--surface)); color: rgb(var(--fg)); border: 2px solid rgb(var(--accent)); box-shadow: 0 1px 4px rgb(0 0 0 / 0.5); }
 /* DOM-маркеры MapLibre (POI, опорные точки редактора): видимый фокус при навигации с клавиатуры */
 .maplibregl-marker:focus-visible .kmap-cp,
@@ -183,7 +184,10 @@ select[aria-invalid="true"] { border-color: rgb(var(--danger)); }
 /* ── Страницы ─────────────────────────────────────────────────────────────────
  * В DOM одновременно ровно одна страница (App.tsx): скрытые слои продолжали слушать useLocation()
  * и вызывали <Navigate> при смене ?tab=/фильтров — циклы редиректов и перехват кликов. */
-.page-slot { position: relative; display: grid; }
+/* minmax(0,1fr): без этого колонка грида растёт до min-content (лента чипов-фильтров ~1100px) — на телефоне
+   страница становилась шире экрана и браузер её уменьшал («всё огромное, а снизу телефонная навигация») */
+.page-slot { position: relative; display: grid; grid-template-columns: minmax(0, 1fr); }
+.page-slot > * { min-width: 0; }
 .page-layer { grid-area: 1 / 1; min-inline-size: 0; }   /* min-width:auto у grid-элемента рвёт широкие таблицы */
 .page-layer [data-page-body] { min-inline-size: 0; }
 /* Минимальная высота (по малой высоте экрана — без учёта адресной строки): страница не «схлопывает» футер */
