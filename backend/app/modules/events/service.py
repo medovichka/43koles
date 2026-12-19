@@ -337,18 +337,28 @@ class EventsService:
         if any(r not in ok for r in route_ids):
             raise not_found("Маршрут")
         route_changed, capacity_grew = False, []
-        for pos, i in enumerate(items):
-            payload = {"title": i.title.strip(), "route_id": i.route_id, "capacity": i.capacity, "start_at": i.start_at, "time_limit_minutes": i.time_limit_minutes}
-            if i.id is None:
-                await self.repo.insert_distance(event_id, {**payload, "id": new_id()}, pos)
-            else:
-                old = existing[i.id]
-                route_changed |= old["route_id"] != i.route_id
-                if old["capacity"] is not None and (i.capacity is None or i.capacity > old["capacity"]):
-                    capacity_grew.append(i.id)
-                await self.repo.update_distance(i.id, payload, pos)
-        for did in set(existing) - keep_ids:
-            await self.repo.delete_distance(did)
+        # Сначала удаляем убранные дистанции: иначе новая дистанция с названием удаляемой
+        # («убрал 100 км, добавил 100 км заново») нарушала UNIQUE (event_id, title) → 500.
+        try:
+            for did in set(existing) - keep_ids:
+                await self.repo.delete_distance(did)
+            for pos, i in enumerate(items):
+                payload = {"title": i.title.strip(), "route_id": i.route_id, "capacity": i.capacity, "start_at": i.start_at, "time_limit_minutes": i.time_limit_minutes}
+                if i.id is None:
+                    await self.repo.insert_distance(event_id, {**payload, "id": new_id()}, pos)
+                else:
+                    old = existing[i.id]
+                    route_changed |= old["route_id"] != i.route_id
+                    if old["capacity"] is not None and (i.capacity is None or i.capacity > old["capacity"]):
+                        capacity_grew.append(i.id)
+                    await self.repo.update_distance(i.id, payload, pos)
+            await self.session.flush()
+        except IntegrityError as exc:
+            # Обмен названиями между дистанциями (UNIQUE title) или заявка, пришедшая после проверки лимита
+            # (CHECK registered_count <= capacity): конфликт данных, а не сбой сервера.
+            await self.session.rollback()
+            raise AppError("validation_error", "Не удалось сохранить дистанции: названия пересекаются или изменилось число заявок — обновите страницу",
+                           errors=[{"field": "distances", "code": "conflict", "message": "Конфликт при сохранении дистанций"}]) from exc
         if row["status"] == "published" and route_changed:
             await write_audit(self.session, actor_id=principal.id, action="event.route_changed", entity_type="event", entity_id=event_id, data={}, ip=ip)
             await _notifications().enqueue_for_event(self.session, event_id=event_id, type="route_changed", version=utcnow().strftime("%Y%m%d%H%M"),
