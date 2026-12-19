@@ -31,3 +31,27 @@ async def test_update_me_rejects_null_for_not_null_columns(field):
         await svc.update_me(uuid4(), {field: None})
     assert e.value.code == "validation_error"
     assert getattr(user, field) is not None and not svc.session.committed  # type: ignore[attr-defined]
+
+
+async def test_delete_me_clears_cookies_with_configured_domain_and_forgets_account():
+    import json
+
+    from app.core.config import get_settings
+    from app.core.principal import Principal
+    from app.modules.users.router import delete_me
+    from app.modules.users.schemas import DeleteAccountIn
+
+    class _Svc:
+        async def delete_account(self, *args):  # noqa: ANN002, ANN202
+            return None
+
+    uid, other = uuid4(), uuid4()
+    settings = get_settings().model_copy(update={"cookie_domain": "43kolesa.example"})
+    bag = json.dumps({str(uid): "r-deleted", str(other): "r-other"})
+    resp = await delete_me(DeleteAccountIn(password="x"), SimpleNamespace(client=None), Principal(uid, "athlete", True),  # type: ignore[arg-type]
+                           _Svc(), settings, bag)  # type: ignore[arg-type]
+    cookies = [v.decode() for k, v in resp.raw_headers if k == b"set-cookie"]
+    refresh = next(c for c in cookies if c.startswith("kolesa_refresh="))
+    assert "Domain=43kolesa.example" in refresh and "Max-Age=0" in refresh
+    sessions = next(c for c in cookies if c.startswith("kolesa_sessions="))
+    assert str(uid) not in sessions and str(other) in sessions
