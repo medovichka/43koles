@@ -18,6 +18,7 @@ import {
   straightLineTrack, toSaveBody, type EditorState, type PointKind, type RoutingProfile,
 } from "../features/route-editor/model";
 import { Button, ButtonLink } from "../shared/ui/button";
+import { Icon } from "../shared/ui/icon";
 import { Alert, Badge, Card, Chip } from "../shared/ui/display";
 import { FileDropzone } from "../shared/ui/dropzone";
 import { SelectField, TextField } from "../shared/ui/fields";
@@ -237,8 +238,8 @@ export default function RouteEditorPage() {
 
   return (
     <div class="flex h-[100dvh] flex-col bg-bg">
-      <header class="flex flex-wrap items-center gap-2 border-b border-border bg-surface px-3 py-2">
-        <ButtonLink href={`/organizer/events/${params.id}`} variant="ghost" size="sm" icon="chevron-left">К событию</ButtonLink>
+      <header class="flex flex-wrap items-center gap-2 border-b border-border/70 bg-surface/90 px-3 py-2 backdrop-blur-xl">
+        <ButtonLink href={`/organizer/events/${params.id}`} variant="ghost" size="sm" icon="chevron-left" aria-label="Назад к событию"><span class="hidden sm:inline">К событию</span></ButtonLink>
         <TextField label="Название маршрута" hideLabel placeholder="Название маршрута" class="min-w-[180px] flex-1"
           value={state().name} onInput={(v) => { setState(setName(state(), v)); setSavedDirty(true); }} />
         <SelectField label="Профиль" hideLabel class="w-32" value={state().profile}
@@ -246,16 +247,17 @@ export default function RouteEditorPage() {
           options={(Object.entries(PROFILE_LABEL) as Array<[RoutingProfile, string]>).map(([value, label]) => ({ value, label }))} />
         <SelectField label="Режим" hideLabel class="w-40" value={state().mode}
           onChange={(m) => { setValhallaDown(false); commitState(setMode(state(), m as "road" | "straight")); }} options={modeOptions()} />
-        <Button size="sm" variant="secondary" icon="undo" disabled={!depth()} onClick={undo}>Отменить</Button>
-        <Button size="sm" variant="secondary" icon="redo" disabled={!history.canRedo} onClick={redo}>Повторить</Button>
+        <Button size="sm" variant="secondary" icon="undo" disabled={!depth()} onClick={undo} aria-label="Отменить (Ctrl+Z)" title="Отменить (Ctrl+Z)"><span class="hidden xl:inline">Отменить</span></Button>
+        <Button size="sm" variant="secondary" icon="redo" disabled={!history.canRedo} onClick={redo} aria-label="Повторить" title="Повторить"><span class="hidden xl:inline">Повторить</span></Button>
         <Button size="sm" variant="primary" icon="check" loading={saving()} onClick={() => void save()}
           class={savedRoute() && !savedDirty() ? "!bg-success !text-bg" : undefined}>
           {savedRoute() && !savedDirty() ? "Сохранено" : "Сохранить маршрут"}
         </Button>
       </header>
 
-      <div class="grid min-h-0 flex-1 lg:grid-cols-[340px_1fr]">
-        <aside class="scroll-thin flex flex-col gap-4 overflow-y-auto border-r border-border bg-surface p-3">
+      {/* На телефоне карта первой, панель инструментов под ней (раньше панель выталкивала карту за экран) */}
+      <div class="flex min-h-0 flex-1 flex-col lg:grid lg:grid-cols-[360px_1fr]">
+        <aside class="scroll-thin order-2 flex max-h-[42dvh] flex-col gap-4 overflow-y-auto border-t border-border/70 bg-surface p-4 lg:order-1 lg:max-h-none lg:border-r lg:border-t-0">
           <Show when={valhallaDown()}><Alert tone="warning">Valhalla недоступна — активен режим прямых линий.</Alert></Show>
           <div class="flex flex-wrap gap-1.5" role="group" aria-label="Инструмент клика по карте">
             <Chip selected={tool() === "waypoint"} icon="map-pin" onToggle={() => setTool("waypoint")}>Опорная точка ({state().waypoints.length}/{MAX_WAYPOINTS})</Chip>
@@ -275,10 +277,10 @@ export default function RouteEditorPage() {
           </div>
 
           <section class="flex flex-col gap-1.5">
-            <h3 class="text-xs uppercase text-muted">Опорные точки</h3>
+            <h3 class="text-xs font-bold uppercase tracking-wide text-muted">Опорные точки</h3>
             <For each={state().waypoints}>
               {(w, i) => (
-                <div class="flex items-center justify-between rounded-lg bg-surface-2 px-2 py-1 text-xs">
+                <div class="flex items-center justify-between rounded-xl bg-surface-2 px-2.5 py-1 text-xs">
                   <span>#{i() + 1}: {w.lat.toFixed(4)}, {w.lon.toFixed(4)}</span>
                   <Button size="sm" variant="ghost" icon="x" aria-label={`Удалить опорную точку #${i() + 1}`} onClick={() => commitState(removeWaypoint(state(), w.id))} />
                 </div>
@@ -287,7 +289,7 @@ export default function RouteEditorPage() {
           </section>
 
           <section class="flex flex-col gap-1.5">
-            <h3 class="text-xs uppercase text-muted">Точка старта события</h3>
+            <h3 class="text-xs font-bold uppercase tracking-wide text-muted">Точка старта события</h3>
             <Show when={state().waypoints[0]} fallback={<p class="text-xs text-muted">Поставьте первую опорную точку — она станет точкой старта события на карте.</p>}>
               {(w) => (
                 <div class="flex flex-col gap-2 rounded-lg bg-surface-2 p-2 text-xs">
@@ -299,10 +301,10 @@ export default function RouteEditorPage() {
           </section>
 
           <section class="flex flex-col gap-1.5">
-            <h3 class="text-xs uppercase text-muted">Контрольные точки / POI</h3>
+            <h3 class="text-xs font-bold uppercase tracking-wide text-muted">Контрольные точки / POI</h3>
             <For each={state().points}>
               {(p) => (
-                <div class="flex items-center justify-between rounded-lg bg-surface-2 px-2 py-1 text-xs">
+                <div class="flex items-center justify-between rounded-xl bg-surface-2 px-2.5 py-1 text-xs">
                   <span><b>{POINT_KIND_LABEL[p.kind]}</b>: {p.name}</span>
                   <Button size="sm" variant="ghost" icon="x" aria-label={`Удалить ${POINT_KIND_LABEL[p.kind]} ${p.name}`} onClick={() => commitState(removeControlPoint(state(), p.id))} />
                 </div>
@@ -323,8 +325,15 @@ export default function RouteEditorPage() {
             label="Или импортировать GPX" hint="До 10 МБ" onFile={uploadGpx} />
         </aside>
 
-        <main class="flex min-h-0 flex-col">
+        <main class="relative order-1 flex min-h-0 flex-1 flex-col lg:order-2">
           <div ref={mapEl} class="min-h-[320px] flex-1" />
+          <Show when={!state().waypoints.length}>
+            <div class="pointer-events-none absolute inset-x-0 top-3 z-10 flex justify-center px-3">
+              <p class="flex items-center gap-2 rounded-full border border-border/70 bg-surface/95 px-4 py-2 text-sm font-semibold shadow-pop backdrop-blur">
+                <Icon name="map-pin" size={16} class="text-accent" />Нажмите на карту — первая точка станет стартом
+              </p>
+            </div>
+          </Show>
           <Show when={elev() && elev()!.profile.length > 1}>
             <div class="border-t border-border bg-surface p-2"><ElevationChart data={elev()!} height={150} /></div>
           </Show>
