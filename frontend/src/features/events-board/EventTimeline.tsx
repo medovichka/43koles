@@ -44,9 +44,11 @@ export const EventTimeline: Component<EventTimelineProps> = (props) => {
               action={activeFilterCount(props.filters) > 0 && props.onReset ? <Button variant="secondary" onClick={props.onReset}>Сбросить фильтры</Button> : undefined} />}>
             <For each={groups()}>
               {([key, list]) => (
-                <section aria-labelledby={`month-${key}`} class="sticky-month flex flex-col gap-3">
-                  <h2 id={`month-${key}`} class="sticky top-[var(--header-h)] z-10 -mx-4 bg-bg/95 text-sm font-semibold uppercase tracking-wide text-muted backdrop-blur md:mx-0">
-                    <span class="block px-4 py-2 pt-1 md:px-0">{monthTitle(key)}</span>
+                <section aria-labelledby={`month-${key}`} class="sticky-month flex flex-col gap-2.5">
+                  <h2 id={`month-${key}`} class="sticky top-[var(--header-h)] z-10 -mx-4 bg-bg/90 px-4 py-2 backdrop-blur-xl md:mx-0 md:px-0">
+                    <span class="inline-flex items-center gap-2 text-sm font-extrabold capitalize tracking-tight text-fg">
+                      {monthTitle(key)}<span class="rounded-full bg-surface-2 px-2 py-0.5 text-xs font-bold text-muted">{list.length}</span>
+                    </span>
                   </h2>
                   <ul class="feed flex flex-col gap-3">
                     <For each={list}>

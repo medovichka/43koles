@@ -50,8 +50,10 @@ export const FiltersPanel: Component<FiltersPanelProps> = (props) => {
     <section aria-label="Фильтры событий" class="flex flex-col gap-3">
       {/* <search> — нативная семантика поиска/фильтров. Тег создаётся строкой через Dynamic: в JSX элемент
           `<search>` затеняет замерный `search()` (тот же идентификатор), и компилятор Solid воспринимает его как компонент. */}
-      <Dynamic component="search" class="block">
-        <TextField type="search" label="Поиск по названию, месту, адресу" hideLabel placeholder="Поиск: «кубок», «Слободской»…" value={text()} onInput={onSearch} />
+      <Dynamic component="search" class="relative block">
+        <Icon name="search" size={18} class="pointer-events-none absolute left-4 top-1/2 z-[1] -translate-y-1/2 text-muted" />
+        <TextField type="search" label="Поиск по названию, месту, адресу" hideLabel placeholder="Название, город или место старта"
+          class="[&_input]:min-h-12 [&_input]:rounded-full [&_input]:bg-surface [&_input]:pl-11" value={text()} onInput={onSearch} />
       </Dynamic>
       <div class="fade-x -mx-4 flex gap-2 overflow-x-auto px-4 pb-1 md:mx-0 md:flex-wrap md:overflow-visible md:px-0">
         <Show when={!props.archived} fallback={

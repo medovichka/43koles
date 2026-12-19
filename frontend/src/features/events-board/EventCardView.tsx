@@ -3,8 +3,9 @@ import { For, Show } from "solid-js";
 import { A, useLocation, useNavigate } from "@solidjs/router";
 import type { EventCard, Phase, RegistrationStatus, WeatherBadge } from "../../shared/api/types";
 import { isAuthed } from "../../shared/api/session";
-import { countdown, formatDateRange, formatKm, formatMeters, formatTemp, formatWind } from "../../shared/lib/format";
-import { Badge, DisciplineBadge, disciplineIcon, disciplineText, type Tone } from "../../shared/ui/display";
+import { countdown, dateLeafParts, formatKm, formatMeters, formatTemp, formatWind } from "../../shared/lib/format";
+import { Badge, DisciplineBadge, type Tone } from "../../shared/ui/display";
+import { DateLeaf } from "../../shared/ui/layout";
 import { IconButton } from "../../shared/ui/button";
 import { Icon, WEATHER_ICON } from "../../shared/ui/icon";
 import { cn } from "../../shared/ui/cn";
@@ -26,7 +27,7 @@ export const PhaseBadge: Component<{ phase: Phase }> = (props) => (
 );
 
 export const WeatherChip: Component<{ w: WeatherBadge }> = (props) => (
-  <span class="inline-flex items-center gap-1.5 rounded-full border border-border bg-surface-2 px-2.5 py-0.5 text-xs text-fg" title={props.w.label ?? "Прогноз на время старта"}>
+  <span class="inline-flex items-center gap-1.5 rounded-md bg-surface-2 px-2 py-0.5 text-xs font-medium text-fg" title={props.w.label ?? "Прогноз на время старта"}>
     <Icon name={WEATHER_ICON[props.w.icon ?? ""] ?? "cloud"} size={14} />
     <span>{formatTemp(props.w.temperature_c)}</span>
     <Show when={props.w.precipitation_prob != null && props.w.precipitation_prob > 0}><span class="text-muted">· {props.w.precipitation_prob}%</span></Show>
@@ -57,6 +58,9 @@ export const EventCardView: Component<EventCardViewProps> = (props) => {
   const fav = useToggleFavorite();
   const my = () => (e().my_registration_status ? MY_STATUS[e().my_registration_status!] : undefined);
   const slots = () => (e().phase === "registration_open" ? slotsSummary(e()) : null);
+  const leaf = () => dateLeafParts(e().start_at, e().timezone);
+  const past = () => e().phase === "finished" || e().phase === "cancelled";
+  const place = () => [e().start_point_name, e().start_address].filter(Boolean).join(", ");
 
   const toggleFav = () => {
     if (!isAuthed()) {
@@ -69,69 +73,70 @@ export const EventCardView: Component<EventCardViewProps> = (props) => {
 
   return (
     /*
+     * v2: дата — «листок календаря» слева (её ищут глазами первой), справа — компактная обложка.
      * Вся карточка кликабельна через растянутую ссылку заголовка (`.card-link::after`),
-     * а кнопка «избранное» поднята над наложением — так независимые действия остаются рабочими
-     * и для мыши, и с клавиатуры. Сам `article` — не ссылка: доступное имя ссылки — только заголовок.
+     * кнопка «избранное» поднята над наложением — независимые действия работают и мышью, и с клавиатуры.
      */
     <article id={`event-${e().id}`} data-event-id={e().id}
-      class={cn("event-card group relative flex flex-col overflow-hidden rounded-xl border bg-surface shadow-card transition-colors sm:flex-row",
-        props.highlighted ? "border-accent ring-2 ring-accent/40" : "border-border hover:border-border-strong")}
+      class={cn("event-card group relative flex gap-3 rounded-2xl border bg-surface p-3 transition-[border-color,box-shadow] sm:gap-4 sm:p-4",
+        props.highlighted ? "border-accent shadow-pop ring-2 ring-accent/30" : "border-border/70 hover:shadow-pop")}
       onMouseEnter={() => props.onHover?.(e().id)} onMouseLeave={() => props.onHover?.(null)} onFocusIn={() => props.onHover?.(e().id)} onFocusOut={() => props.onHover?.(null)}>
-      <Show when={!props.compact}>
-        {/* sm:self-stretch — обложка тянется по высоте карточки, а не задаёт её */}
-        <div class="relative aspect-video w-full shrink-0 overflow-hidden bg-surface-2 sm:aspect-auto sm:min-h-[168px] sm:w-48 sm:self-stretch md:w-56">
-          <Show when={e().cover_url} fallback={<div class={cn("flex h-full min-h-[140px] w-full items-center justify-center sm:absolute sm:inset-0", disciplineText(e().discipline.code))}><Icon name={disciplineIcon(e().discipline.code)} size={44} class="opacity-60" /></div>}>
-            {/* Ниже первого экрана — lazy; fetchpriority не ставим: у обложек ленты нет LCP-приоритета */}
-            <img src={e().cover_url!} alt="" loading="lazy" decoding="async" width="448" height="252" class="block h-full w-full object-cover sm:absolute sm:inset-0" />
+      <DateLeaf day={leaf().day} month={leaf().month} weekday={leaf().weekday} muted={past()} class="self-start"
+        tone={cn(e().discipline.code === "road" && "bg-road/15 text-road", e().discipline.code === "mtb" && "bg-mtb/15 text-mtb", e().discipline.code === "gravel" && "bg-gravel/15 text-gravel")} />
+      <div class="flex min-w-0 flex-1 flex-col gap-2">
+        <div class="flex flex-wrap items-center gap-1.5 pr-10">
+          <DisciplineBadge code={e().discipline.code} title={e().discipline.title} />
+          <span class="text-xs font-medium text-muted">{e().format.title}</span>
+          <Show when={my()} fallback={<Show when={e().phase !== "registration_open"}><PhaseBadge phase={e().phase} /></Show>}>
+            {(m) => <Badge tone={m().tone} icon="check">{m().text}</Badge>}
           </Show>
         </div>
-      </Show>
-      <div class="flex min-w-0 flex-1 flex-col gap-2 p-4">
-        <div class="flex flex-wrap items-center gap-2">
-          <DisciplineBadge code={e().discipline.code} title={e().discipline.title} />
-          <Badge icon="flag">{e().format.title}</Badge>
-          <PhaseBadge phase={e().phase} />
-          <Show when={my()}>{(m) => <Badge tone={m().tone} icon="check">{m().text}</Badge>}</Show>
-        </div>
-        <h3 class="text-lg leading-snug">
-          <A href={`/events/${e().slug}`} class="card-link text-fg no-underline hover:text-accent hover:no-underline">{e().title}</A>
+        <h3 class="text-[1.05rem] leading-snug sm:text-lg">
+          <A href={`/events/${e().slug}`} class="card-link text-fg no-underline hover:no-underline group-hover:text-accent">{e().title}</A>
         </h3>
         <ul class="flex flex-col gap-1 text-sm text-muted">
-          <li class="flex items-start gap-2"><Icon name="calendar" size={16} class="mt-0.5" /><span>{formatDateRange(e().start_at, e().end_at, e().timezone)}<Show when={e().phase !== "finished" && e().phase !== "cancelled"}><span class="ml-2 text-accent">{countdown(e().start_at, e().end_at)}</span></Show></span></li>
-          <Show when={e().start_point_name || e().start_address}><li class="flex items-start gap-2"><Icon name="map-pin" size={16} class="mt-0.5" /><span>{[e().start_point_name, e().start_address].filter(Boolean).join(", ")}</span></li></Show>
+          <li class="flex items-center gap-1.5">
+            <Icon name="clock" size={15} class="shrink-0" />
+            <span>{leaf().time}</span>
+            <Show when={!past()}><span aria-hidden="true">·</span><span class="font-semibold text-accent">{countdown(e().start_at, e().end_at)}</span></Show>
+          </li>
+          <Show when={place()}><li class="flex min-w-0 items-center gap-1.5"><Icon name="map-pin" size={15} class="shrink-0" /><span class="truncate">{place()}</span></li></Show>
         </ul>
         <Show when={e().distances.length}>
           <ul class="flex flex-wrap gap-1.5" aria-label="Дистанции">
-            <For each={e().distances.slice(0, 4)}>
+            <For each={e().distances.slice(0, 3)}>
               {(d) => (
-                <li class="inline-flex items-center gap-1 rounded-lg bg-surface-2 px-2 py-1 text-xs text-fg">
-                  <span class="font-semibold">{d.route_summary ? formatKm(d.route_summary.distance_km, 0) : d.title}</span>
-                  <Show when={d.route_summary}><span class="text-muted">· ↑{formatMeters(d.route_summary!.ascent_m)}</span></Show>
+                <li class="inline-flex items-center gap-1 rounded-lg border border-border/70 px-2 py-0.5 text-xs text-fg">
+                  <span class="font-bold">{d.route_summary ? formatKm(d.route_summary.distance_km, 0) : d.title}</span>
+                  <Show when={d.route_summary}><span class="text-muted">↑{formatMeters(d.route_summary!.ascent_m)}</span></Show>
                 </li>
               )}
             </For>
-            <Show when={e().distances.length > 4}><li class="px-1 py-1 text-xs text-muted">+{e().distances.length - 4}</li></Show>
+            <Show when={e().distances.length > 3}><li class="px-1 py-0.5 text-xs text-muted">+{e().distances.length - 3}</li></Show>
           </ul>
         </Show>
-        <div class="mt-auto flex flex-wrap items-center gap-2 pt-1">
-          <Show when={slots()}>{(s) => <Badge tone={s().tone} icon="users">{s().text}</Badge>}</Show>
+        <div class="mt-auto flex flex-wrap items-center gap-1.5 pt-0.5">
+          <Show when={slots()}>{(st) => <Badge tone={st().tone} icon="users">{st().text}</Badge>}</Show>
           <Show when={e().weather_badge}>{(w) => <WeatherChip w={w()} />}</Show>
-          <Show when={e().protocol_status === "final" || e().protocol_status === "preliminary"}><Badge tone="accent" icon="trophy">{e().protocol_status === "final" ? "Протокол опубликован" : "Предварительные результаты"}</Badge></Show>
+          <Show when={e().protocol_status === "final" || e().protocol_status === "preliminary"}><Badge tone="accent" icon="trophy">{e().protocol_status === "final" ? "Протокол" : "Предварительные итоги"}</Badge></Show>
           <Show when={e().protocol_status === "pending"}><Badge icon="clock">Протокол ожидается</Badge></Show>
         </div>
       </div>
-      {/* z-index — только на самой кнопке (контейнер статичен: absolute-кнопка позиционируется от карточки) */}
-      <div class="static sm:p-2">
-        <IconButton icon="heart" label={e().is_favorite ? "Убрать из избранного" : "Добавить в избранное"} pressed={e().is_favorite} onClick={toggleFav}
-          class={cn("absolute right-2 top-2 z-10 bg-bg/70 backdrop-blur sm:relative sm:right-auto sm:top-auto sm:bg-transparent", e().is_favorite && "text-danger [&_svg]:fill-current")} />
-      </div>
+      <Show when={!props.compact && e().cover_url}>
+        <div class="relative hidden w-32 shrink-0 overflow-hidden rounded-xl bg-surface-2 sm:block md:w-40">
+          {/* Ниже первого экрана — lazy; fetchpriority не ставим: у обложек ленты нет LCP-приоритета */}
+          <img src={e().cover_url!} alt="" loading="lazy" decoding="async" width="320" height="240" class="absolute inset-0 h-full w-full object-cover transition-transform duration-300 group-hover:scale-[1.03]" />
+        </div>
+      </Show>
+      <IconButton icon="heart" label={e().is_favorite ? "Убрать из избранного" : "Добавить в избранное"} pressed={e().is_favorite} onClick={toggleFav}
+        class={cn("absolute right-2 top-2 z-10 h-10 w-10 min-h-0 min-w-0 bg-surface/80 backdrop-blur", e().cover_url && !props.compact && "sm:right-3 sm:top-3 sm:bg-bg/70", e().is_favorite ? "text-danger [&_svg]:fill-current" : "text-muted")} />
     </article>
   );
 };
 
 export const EventCardSkeleton: Component = () => (
-  <div class="flex flex-col overflow-hidden rounded-xl border border-border bg-surface sm:flex-row" aria-hidden="true">
-    <div class="skeleton aspect-video w-full rounded-none sm:aspect-auto sm:h-40 sm:w-56" />
-    <div class="flex flex-1 flex-col gap-3 p-4"><div class="skeleton h-5 w-1/3" /><div class="skeleton h-6 w-3/4" /><div class="skeleton h-4 w-1/2" /><div class="skeleton h-4 w-2/3" /></div>
+  <div class="flex gap-4 rounded-2xl border border-border/70 bg-surface p-4" aria-hidden="true">
+    <div class="skeleton h-[84px] w-14 rounded-xl" />
+    <div class="flex flex-1 flex-col gap-2.5"><div class="skeleton h-4 w-1/3" /><div class="skeleton h-6 w-3/4" /><div class="skeleton h-4 w-1/2" /><div class="skeleton h-5 w-2/5" /></div>
   </div>
 );
