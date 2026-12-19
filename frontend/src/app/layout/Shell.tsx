@@ -5,7 +5,7 @@ import { DropdownMenu } from "@kobalte/core/dropdown-menu";
 import { useQueryClient } from "@tanstack/solid-query";
 import { toast, ToastRegion } from "../../shared/ui/toast";
 import { Icon, type IconName } from "../../shared/ui/icon";
-import { IconButton, ButtonLink, Button } from "../../shared/ui/button";
+import { ButtonLink, Button } from "../../shared/ui/button";
 import { ErrorState, ROLE_LABEL } from "../../shared/ui/display";
 import { addAccount, api, getAccessToken, isAuthed, listAccounts, logout, switchAccount, user } from "../../shared/api/session";
 import { qk } from "../../shared/api/keys";
@@ -14,7 +14,7 @@ import { TextField } from "../../shared/ui/fields";
 import { Dialog } from "../../shared/ui/overlays";
 import { useInbox } from "../../features/profile/api";
 import { cn } from "../../shared/ui/cn";
-import { theme, toggleTheme } from "../theme";
+import { THEME_MODES, THEME_MODE_LABEL, themeMode, theme, setThemeMode } from "../theme";
 import { PageFallback } from "../guards";
 import { preloadRoute } from "../routes";
 
@@ -32,13 +32,61 @@ const NAV: NavItem[] = [
 ];
 
 const Logo = () => (
-  <A href="/" class="flex items-center gap-2 text-fg no-underline hover:no-underline" aria-label="43Колеса — на главную">
-    <span class="flex h-9 w-9 items-center justify-center rounded-xl bg-accent text-accent-fg"><Icon name="bike" size={22} /></span>
-    <span class="text-lg font-bold tracking-tight">43<span class="text-accent">Колеса</span></span>
+  <A href="/" class="group flex shrink-0 items-center gap-2.5 text-fg no-underline hover:no-underline" aria-label="43Колеса — на главную">
+    <span class="relative flex h-10 w-10 items-center justify-center rounded-2xl bg-accent text-accent-fg shadow-[0_6px_16px_-6px_rgb(var(--accent)/0.7)] transition-transform group-hover:-rotate-6">
+      <Icon name="bike" size={22} />
+    </span>
+    <span class="flex flex-col leading-none">
+      <span class="text-lg font-extrabold tracking-tight">43<span class="text-accent">Колеса</span></span>
+      <span class="hidden text-[11px] font-medium text-muted lg:block">велособытия Кировской области</span>
+    </span>
   </A>
 );
 
-const navLink = "inline-flex min-h-tap items-center gap-2 rounded-xl px-3 text-sm font-medium text-muted no-underline transition-colors hover:bg-surface-2 hover:text-fg hover:no-underline";
+const navLink = "inline-flex min-h-10 items-center gap-2 rounded-full px-4 text-sm font-semibold text-muted no-underline transition-colors hover:text-fg hover:no-underline";
+
+/** Выбор темы: «как в системе» по умолчанию, плюс явные светлая и тёмная (раньше была одна кнопка-переключатель) */
+function ThemeMenu() {
+  return (
+    <DropdownMenu placement="bottom-end" modal={false}>
+      <DropdownMenu.Trigger class="inline-flex h-11 w-11 items-center justify-center rounded-full text-fg hover:bg-surface-2" aria-label={`Тема: ${THEME_MODE_LABEL[themeMode()]}`} title="Тема оформления">
+        <Icon name={theme() === "dark" ? "moon" : "sun"} size={20} />
+      </DropdownMenu.Trigger>
+      <DropdownMenu.Portal>
+        <DropdownMenu.Content class="z-50 m-0 min-w-[220px] rounded-2xl border border-border/70 bg-surface p-1.5 shadow-pop animate-fade-in">
+          <p class="px-3 pb-1 pt-2 text-[11px] font-bold uppercase tracking-wide text-muted">Тема оформления</p>
+          <DropdownMenu.RadioGroup value={themeMode()} onChange={(v) => setThemeMode(v as typeof THEME_MODES[number])}>
+            <For each={THEME_MODES}>
+              {(m) => (
+                <DropdownMenu.RadioItem value={m} class="flex min-h-tap cursor-pointer items-center gap-2.5 rounded-xl px-3 text-sm text-fg outline-none data-[highlighted]:bg-surface-2">
+                  <Icon name={m === "system" ? "sliders" : m === "light" ? "sun" : "moon"} size={16} class="text-muted" />
+                  <span class="flex-1">{THEME_MODE_LABEL[m]}</span>
+                  <DropdownMenu.ItemIndicator><Icon name="check" size={16} class="text-accent" /></DropdownMenu.ItemIndicator>
+                </DropdownMenu.RadioItem>
+              )}
+            </For>
+          </DropdownMenu.RadioGroup>
+        </DropdownMenu.Content>
+      </DropdownMenu.Portal>
+    </DropdownMenu>
+  );
+}
+
+/** Баннер «нет сети»: запросы падают тихо, и без него непонятно, почему «ничего не грузится» */
+function OfflineBanner() {
+  const [online, setOnline] = createSignal(typeof navigator === "undefined" ? true : navigator.onLine);
+  const on = () => setOnline(true), off = () => setOnline(false);
+  window.addEventListener("online", on);
+  window.addEventListener("offline", off);
+  onCleanup(() => { window.removeEventListener("online", on); window.removeEventListener("offline", off); });
+  return (
+    <Show when={!online()}>
+      <div role="status" class="border-b border-warning/30 bg-warning/10">
+        <p class="mx-auto flex max-w-7xl items-center gap-2 px-4 py-2 text-sm"><Icon name="alert" size={16} class="text-warning" />Нет подключения к интернету — показаны сохранённые данные, изменения не отправятся.</p>
+      </div>
+    </Show>
+  );
+}
 
 /**
  * Непросмотренные уведомления: в шапке их видно всегда, а не только если зайти в кабинет.
@@ -251,15 +299,15 @@ function UserMenu() {
   // modal={false}: модальное меню ставит невидимый слой-перехватчик кликов на всю страницу
   return (
     <DropdownMenu placement="bottom-end" modal={false} onOpenChange={(open) => open && refreshAccounts()}>
-      <DropdownMenu.Trigger class="flex h-11 w-11 items-center justify-center overflow-hidden rounded-full border border-border-strong bg-surface-2 text-sm font-bold text-fg hover:border-accent" aria-label="Меню пользователя">
+      <DropdownMenu.Trigger class="flex h-11 w-11 items-center justify-center overflow-hidden ml-1 rounded-full bg-accent-soft text-sm font-extrabold text-accent ring-2 ring-transparent transition hover:ring-accent/40" aria-label="Меню пользователя">
         <Show when={user()?.avatar_url} fallback={initials()}><img src={user()!.avatar_url!} alt="" class="h-full w-full object-cover" /></Show>
       </DropdownMenu.Trigger>
       <DropdownMenu.Portal>
-        <DropdownMenu.Content class="z-50 m-0 min-w-[220px] rounded-xl border border-border bg-surface p-1 shadow-card animate-fade-in">
+        <DropdownMenu.Content class="z-50 m-0 min-w-[260px] rounded-2xl border border-border/70 bg-surface p-1.5 shadow-pop animate-fade-in">
           <div class="px-3 py-2"><p class="truncate text-sm font-semibold">{user()?.last_name} {user()?.first_name}</p><p class="truncate text-xs text-muted">{user()?.email}</p></div>
           <DropdownMenu.Separator class="my-1 border-border" />
           <MenuLink href="/me" icon="user">Личный кабинет</MenuLink>
-          <DropdownMenu.Item onSelect={() => nav("/me?tab=notifications")} class="flex min-h-tap cursor-pointer items-center gap-2 rounded-lg px-3 text-sm text-fg outline-none data-[highlighted]:bg-surface-2">
+          <DropdownMenu.Item onSelect={() => nav("/me?tab=notifications")} class="flex min-h-tap cursor-pointer items-center gap-2 rounded-xl px-3 text-sm text-fg outline-none data-[highlighted]:bg-surface-2">
             <Icon name="bell" size={16} />Уведомления
             <Show when={unread() > 0}><span class="ml-auto rounded-full bg-accent px-2 text-xs font-semibold text-accent-fg">{unread() > 99 ? "99+" : unread()}</span></Show>
           </DropdownMenu.Item>
@@ -272,7 +320,7 @@ function UserMenu() {
             <For each={others()}>
               {(a) => (
                 <DropdownMenu.Item onSelect={() => void handleSwitch(a)} aria-busy={switching() === a.id ? "true" : undefined}
-                  class="flex min-h-tap cursor-pointer items-center gap-2 rounded-lg px-3 py-1.5 text-sm text-fg outline-none data-[highlighted]:bg-surface-2">
+                  class="flex min-h-tap cursor-pointer items-center gap-2 rounded-xl px-3 py-1.5 text-sm text-fg outline-none data-[highlighted]:bg-surface-2">
                   <span class="flex h-7 w-7 shrink-0 items-center justify-center overflow-hidden rounded-full bg-surface-2 text-[11px] font-bold uppercase">
                     <Show when={a.avatar_url} fallback={`${a.first_name[0] ?? ""}${a.last_name[0] ?? ""}`}><img src={a.avatar_url!} alt="" class="h-full w-full object-cover" /></Show>
                   </span>
@@ -285,12 +333,12 @@ function UserMenu() {
             </For>
           </Show>
           <DropdownMenu.Item onSelect={() => setAddOpen(true)}
-            class="flex min-h-tap cursor-pointer items-center gap-2 rounded-lg px-3 text-sm text-accent outline-none data-[highlighted]:bg-surface-2">
+            class="flex min-h-tap cursor-pointer items-center gap-2 rounded-xl px-3 text-sm text-accent outline-none data-[highlighted]:bg-surface-2">
             <Icon name="plus" size={16} />Добавить аккаунт
           </DropdownMenu.Item>
 
           <DropdownMenu.Separator class="my-1 border-border" />
-          <DropdownMenu.Item class="flex min-h-tap cursor-pointer items-center gap-2 rounded-lg px-3 text-sm text-fg outline-none data-[highlighted]:bg-surface-2" onSelect={() => void logout()}>
+          <DropdownMenu.Item class="flex min-h-tap cursor-pointer items-center gap-2 rounded-xl px-3 text-sm text-fg outline-none data-[highlighted]:bg-surface-2" onSelect={() => void logout()}>
             <Icon name="log-out" size={16} />Выйти
           </DropdownMenu.Item>
         </DropdownMenu.Content>
@@ -304,7 +352,7 @@ function MenuLink(props: { href: string; icon: IconName; children: string }) {
   const nav = useNavigate();
   return (
     <DropdownMenu.Item onSelect={() => nav(props.href)}
-      class="flex min-h-tap cursor-pointer items-center gap-2 rounded-lg px-3 text-sm text-fg outline-none data-[highlighted]:bg-surface-2">
+      class="flex min-h-tap cursor-pointer items-center gap-2 rounded-xl px-3 text-sm text-fg outline-none data-[highlighted]:bg-surface-2">
       <Icon name={props.icon} size={16} />{props.children}
     </DropdownMenu.Item>
   );
@@ -357,14 +405,15 @@ function BottomNav() {
   ];
   const active = (i: NavItem) => (i.end ? loc.pathname === i.href : loc.pathname.startsWith(i.href));
   return (
-    <nav aria-label="Основная навигация" class="fixed inset-x-0 bottom-0 z-40 border-t border-border bg-surface/95 pb-[env(safe-area-inset-bottom)] backdrop-blur md:hidden">
-      <ul class="mx-auto flex max-w-xl">
+    <nav aria-label="Основная навигация" class="fixed inset-x-0 bottom-0 z-40 border-t border-border/60 bg-bg/85 pb-[env(safe-area-inset-bottom)] backdrop-blur-xl backdrop-saturate-150 md:hidden">
+      <ul class="mx-auto flex max-w-xl px-2">
         <For each={items()}>
           {(i) => (
             <li class="flex-1">
               <A href={i.href} onMouseEnter={() => preloadRoute(i.href)} onFocus={() => preloadRoute(i.href)} aria-current={active(i) ? "page" : undefined}
-                class={cn("flex min-h-[56px] flex-col items-center justify-center gap-0.5 text-xs font-medium no-underline hover:no-underline", active(i) ? "text-accent" : "text-muted")}>
-                <Icon name={i.icon} size={22} />{i.label}
+                class={cn("group flex min-h-[60px] flex-col items-center justify-center gap-1 text-[11px] font-semibold no-underline hover:no-underline", active(i) ? "text-fg" : "text-muted")}>
+                {/* «таблетка» под иконкой активного раздела — заметнее, чем просто цвет текста */}
+                <span class={cn("flex h-7 w-14 items-center justify-center rounded-full transition-colors", active(i) ? "bg-accent-soft text-accent" : "group-hover:bg-surface-2")}><Icon name={i.icon} size={20} /></span>{i.label}
               </A>
             </li>
           )}
@@ -390,15 +439,15 @@ export const Shell: ParentComponent = (props) => {
     <div class="flex min-h-screen flex-col">
       <a href="#main" class="sr-only focus:not-sr-only focus:fixed focus:left-2 focus:top-2 focus:z-[70] focus:rounded-lg focus:bg-accent focus:px-4 focus:py-2 focus:font-semibold focus:text-accent-fg">Перейти к содержимому</a>
       <Show when={!immersive()}>
-        <header class="sticky top-0 z-40 border-b border-border bg-bg/90 backdrop-blur">
+        <header class="sticky top-0 z-40 border-b border-border/60 bg-bg/80 backdrop-blur-xl backdrop-saturate-150">
           {/* relative — якорь полосы прогресса */}
           <div class="relative mx-auto flex h-[var(--header-h)] max-w-7xl items-center gap-3 px-4">
             <Logo />
-            <nav aria-label="Разделы" class="ml-6 hidden items-center gap-1 md:flex">
+            <nav aria-label="Разделы" class="ml-4 hidden items-center gap-0.5 rounded-full border border-border/70 bg-surface/70 p-1 md:flex lg:ml-8">
               <For each={NAV}>
                 {(i) => (
                   <Show when={!i.show || i.show()}>
-                    <A href={i.href} end={i.end} class={navLink} activeClass="!bg-surface-2 !text-fg" onMouseEnter={() => preloadRoute(i.href)} onFocus={() => preloadRoute(i.href)}>
+                    <A href={i.href} end={i.end} class={navLink} activeClass="!bg-fg !text-bg" onMouseEnter={() => preloadRoute(i.href)} onFocus={() => preloadRoute(i.href)}>
                       <Icon name={i.icon} size={16} />{i.label}
                     </A>
                   </Show>
@@ -406,7 +455,10 @@ export const Shell: ParentComponent = (props) => {
               </For>
             </nav>
             <div class="ml-auto flex items-center gap-1">
-              <IconButton icon={theme() === "dark" ? "sun" : "moon"} label={theme() === "dark" ? "Включить светлую тему «На солнце»" : "Включить тёмную тему"} onClick={toggleTheme} />
+              <Show when={isOrganizerOnly()}>
+                <ButtonLink href="/organizer/events/new" variant="primary" size="sm" icon="plus" class="mr-1 hidden lg:inline-flex">Создать событие</ButtonLink>
+              </Show>
+              <ThemeMenu />
               <Show when={isAuthed()} fallback={
                 <div class="hidden items-center gap-2 sm:flex">
                   <ButtonLink href="/auth/login" variant="ghost">Войти</ButtonLink>
@@ -422,6 +474,7 @@ export const Shell: ParentComponent = (props) => {
             <div class="route-progress" role="status" aria-label="Загрузка страницы" />
           </Show>
         </header>
+        <OfflineBanner />
         <VerifyBanner />
       </Show>
       {/* tabindex="-1" — цель ссылки «Перейти к содержимому» и программного фокуса после перехода.
@@ -435,8 +488,20 @@ export const Shell: ParentComponent = (props) => {
         </div>
       </main>
       <Show when={!immersive()}>
-        <footer class="hidden border-t border-border py-6 text-center text-xs text-muted md:block">
-          © 43Колеса · Календарь велособытий Кировской области
+        <footer class="mt-10 hidden border-t border-border/60 md:block">
+          <div class="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-4 px-4 py-8 text-sm text-muted">
+            <div class="flex items-center gap-3">
+              <span class="flex h-8 w-8 items-center justify-center rounded-xl bg-accent-soft text-accent"><Icon name="bike" size={18} /></span>
+              <span>© 43Колеса · календарь велособытий Кировской области</span>
+            </div>
+            <nav aria-label="Ссылки подвала" class="flex flex-wrap gap-x-5 gap-y-2">
+              <A href="/" class="text-muted hover:text-fg">Календарь</A>
+              <A href="/archive" class="text-muted hover:text-fg">Архив и результаты</A>
+              <Show when={!isAuthed()}><A href="/auth/register" class="text-muted hover:text-fg">Стать участником</A></Show>
+              <Show when={isAuthed() && user()?.role === "athlete"}><A href="/me?tab=profile" class="text-muted hover:text-fg">Стать организатором</A></Show>
+            </nav>
+            <p class="w-full text-xs">Картографические данные © участники OpenStreetMap · погода — Open-Meteo</p>
+          </div>
         </footer>
         <BottomNav />
       </Show>
