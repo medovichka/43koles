@@ -5,8 +5,9 @@ import { Icon } from "./icon";
 
 /** Поле с невалидным значением (aria-invalid или нативный :user-invalid) — красная рамка (правило в index.css). */
 export const inputClass =
-  "block w-full min-h-tap rounded-xl border border-border-strong bg-surface px-3 py-2 text-base text-fg placeholder:text-muted " +
-  "transition-colors hover:border-accent/60 focus-visible:border-accent disabled:cursor-not-allowed disabled:opacity-50 " +
+  "block w-full min-h-tap rounded-xl border border-border-strong/80 bg-bg px-3.5 py-2 text-base text-fg placeholder:text-muted/80 " +
+  "transition-[border-color,box-shadow] hover:border-border-strong focus-visible:border-accent focus-visible:outline-none " +
+  "focus-visible:ring-4 focus-visible:ring-accent/20 disabled:cursor-not-allowed disabled:opacity-50 " +
   "aria-[invalid=true]:border-danger";
 
 export interface FieldShellProps {
@@ -32,7 +33,7 @@ export function FieldShell(props: FieldShellProps) {
   const errId = `${id}-err`;
   return (
     <div class={cn("flex flex-col gap-1.5", props.class)}>
-      <label for={id} class={cn("text-sm font-medium text-fg", props.hideLabel && "visually-hidden")}>
+      <label for={id} class={cn("text-sm font-semibold text-fg", props.hideLabel && "visually-hidden")}>
         {props.label}
         <Show when={props.required}><span class="ml-0.5 text-danger" aria-hidden="true">*</span></Show>
       </label>

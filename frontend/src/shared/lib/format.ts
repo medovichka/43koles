@@ -190,3 +190,12 @@ export function lastDayOfMonth(dateKeyStr: string): string {
   const [y, m] = dateKeyStr.split("-").map(Number) as [number, number];
   return new Date(Date.UTC(y, m, 0)).toISOString().slice(0, 10);
 }
+
+const MONTH_SHORT = ["янв", "фев", "мар", "апр", "мая", "июн", "июл", "авг", "сен", "окт", "ноя", "дек"] as const;
+const WEEKDAY_SHORT = ["вс", "пн", "вт", "ср", "чт", "пт", "сб"] as const;
+
+/** Части для «листка календаря» карточки события (в часовом поясе события) */
+export function dateLeafParts(iso: string, tz = DEFAULT_TZ): { day: string; month: string; weekday: string; time: string } {
+  const p = zonedParts(iso, tz);
+  return { day: String(p.day), month: MONTH_SHORT[p.month - 1]!, weekday: WEEKDAY_SHORT[p.weekday]!, time: `${pad(p.hour)}:${pad(p.minute)}` };
+}

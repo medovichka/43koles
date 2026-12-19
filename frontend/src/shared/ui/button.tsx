@@ -7,19 +7,21 @@ import { Icon, type IconName } from "./icon";
 type Variant = "primary" | "secondary" | "ghost" | "danger";
 type Size = "sm" | "md" | "lg";
 
+// v2: «таблетки», полужирный текст, лёгкое нажатие (scale) — кнопка ощущается кнопкой и на телефоне
 const base =
-  "inline-flex select-none items-center justify-center gap-2 rounded-xl font-medium transition-colors duration-150 " +
-  "disabled:cursor-not-allowed disabled:opacity-50 aria-busy:cursor-progress";
+  "inline-flex select-none items-center justify-center gap-2 rounded-full font-semibold tracking-[-0.005em] " +
+  "transition-[background-color,border-color,color,transform,box-shadow] duration-150 active:scale-[0.98] " +
+  "disabled:cursor-not-allowed disabled:opacity-50 disabled:active:scale-100 aria-busy:cursor-progress";
 const variants: Record<Variant, string> = {
-  primary: "bg-accent text-accent-fg hover:bg-accent/90 active:bg-accent/80",
-  secondary: "border border-border-strong bg-surface text-fg hover:bg-surface-2",
+  primary: "bg-accent text-accent-fg shadow-[0_1px_0_rgb(255_255_255/0.15)_inset,0_6px_16px_-6px_rgb(var(--accent)/0.6)] hover:bg-accent/90",
+  secondary: "border border-border-strong/70 bg-surface text-fg hover:border-border-strong hover:bg-surface-2",
   ghost: "text-fg hover:bg-surface-2",
   danger: "bg-danger text-danger-fg hover:bg-danger/90",
 };
 const sizes: Record<Size, string> = {
-  sm: "min-h-tap px-3 text-sm md:min-h-9",   // на телефоне 44px, с указателя (md) — компактнее
-  md: "min-h-tap px-4 text-sm",
-  lg: "min-h-12 px-6 text-base",
+  sm: "min-h-tap px-3.5 text-sm md:min-h-9",   // на телефоне 44px, с указателя (md) — компактнее
+  md: "min-h-tap px-5 text-sm",
+  lg: "min-h-12 px-7 text-base",
 };
 
 export const buttonClass = (variant: Variant = "primary", size: Size = "md", extra?: string): string => cn(base, variants[variant], sizes[size], extra);
