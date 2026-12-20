@@ -10,6 +10,7 @@
 import type * as MapLibreGL from "maplibre-gl";
 import type { LatLng } from "../../shared/lib/coords";
 import { debounce } from "../route-editor/latest-runner";
+import { trackArrowGeoJson, type TrackAnchor } from "./layers";
 import { loadMapLibre } from "./maplibre-loader";
 
 /**
@@ -21,10 +22,10 @@ import { loadMapLibre } from "./maplibre-loader";
 export const KIROV_CENTER: LatLng = [58.6035, 49.6679];
 /** Кировская область ([south, west], [north, east]): дальше области карту нельзя ни сдвинуть, ни отдалить. */
 /**
- * 4 точки = bbox сборки тайлов (46.0,55.8,54.2,61.3) в порядке MapLibre [lat, lon]:
+ * 4 точки = bbox сборки тайлов (44.0,54.5,56.0,61.7) в порядке MapLibre [lat, lon]:
  * [[S,W],[N,E]]. Должны совпадать с BBOX в scripts/up.sh и с metadata.bounds MBTiles.
  */
-export const KIROV_BOUNDS: [[number, number], [number, number]] = [[58.540, 49.551], [58.667, 49.789]];
+export const KIROV_BOUNDS: [[number, number], [number, number]] = [[54.5, 44.0], [61.7, 56.0]];
 export const ROUTE_MIN_ZOOM = 6;
 const DEFAULT_ZOOM = 12;
 /** В формате [lng, lat] для MapLibre LngLatBounds. */
@@ -152,6 +153,8 @@ export interface MapPoi { id: string; lat: number; lon: number; kind: PoiKind; n
 export interface MapController {
   /** Трек маршрута (линия цвета дисциплины) с подгонкой масштаба; null — убрать. `fit: false` — не двигать камеру */
   setTrack(latlngs: readonly LatLng[] | null, discipline: string, opts?: { fit?: boolean }): void;
+  /** Опорные точки трека: между соседними парой рисуются две стрелки на 1/3 и 2/3 пути. */
+  setTrackAnchors(anchors: readonly TrackAnchor[]): void;
   setPois(pois: readonly MapPoi[]): void;
   /** Круглый маркер-курсор (позиция на треке, синхронная с графиком профиля) */
   setCursor(latlng: LatLng | null): void;
@@ -238,6 +241,9 @@ export async function createMapController(el: HTMLElement, opts: MapOptions = {}
   let pointsData: GeoJSON.FeatureCollection = emptyFC();
   let routesData: GeoJSON.FeatureCollection = emptyFC();
   let trackData: GeoJSON.FeatureCollection = emptyFC();
+  let trackArrowsData: GeoJSON.FeatureCollection = emptyFC();
+  let trackLatLngs: readonly LatLng[] = [];
+  let trackAnchors: readonly TrackAnchor[] = [];
   let segmentData: GeoJSON.FeatureCollection = emptyFC();
   let cursorData: GeoJSON.FeatureCollection = emptyFC();
   let poisData: GeoJSON.FeatureCollection = emptyFC();
@@ -260,6 +266,8 @@ export async function createMapController(el: HTMLElement, opts: MapOptions = {}
     else (map.getSource("routes") as MapLibreGL.GeoJSONSource).setData(routesData);
     if (!map.getSource("track")) map.addSource("track", { type: "geojson", data: trackData });
     else (map.getSource("track") as MapLibreGL.GeoJSONSource).setData(trackData);
+    if (!map.getSource("track-arrows")) map.addSource("track-arrows", { type: "geojson", data: trackArrowsData });
+    else (map.getSource("track-arrows") as MapLibreGL.GeoJSONSource).setData(trackArrowsData);
     if (!map.getSource("segment")) map.addSource("segment", { type: "geojson", data: segmentData });
     else (map.getSource("segment") as MapLibreGL.GeoJSONSource).setData(segmentData);
     if (!map.getSource("cursor")) map.addSource("cursor", { type: "geojson", data: cursorData });
@@ -327,6 +335,33 @@ export async function createMapController(el: HTMLElement, opts: MapOptions = {}
         id: "track", type: "line", source: "track",
         layout: { "line-join": "round" },
         paint: { "line-color": discMatch, "line-width": 5, "line-opacity": 0.95 },
+      });
+    }
+    if (!map.hasImage("track-arrow")) {
+      const canvas = document.createElement("canvas");
+      canvas.width = 32; canvas.height = 32;
+      const ctx = canvas.getContext("2d");
+      if (ctx) {
+        ctx.fillStyle = "#fff";
+        ctx.beginPath();
+        ctx.moveTo(16, 3); ctx.lineTo(28, 27); ctx.lineTo(16, 21); ctx.lineTo(4, 27);
+        ctx.closePath(); ctx.fill();
+        map.addImage("track-arrow", ctx.getImageData(0, 0, 32, 32), { sdf: true, pixelRatio: 2 });
+      }
+    }
+    if (!map.getLayer("track-arrows")) {
+      map.addLayer({
+        id: "track-arrows", type: "symbol", source: "track-arrows",
+        layout: {
+          "icon-image": "track-arrow",
+          "icon-rotate": ["get", "bearing"],
+          "icon-rotation-alignment": "map",
+          "icon-pitch-alignment": "map",
+          "icon-allow-overlap": true,
+          "icon-ignore-placement": true,
+          "icon-size": ["interpolate", ["linear"], ["zoom"], 10, 0.7, 14, 1, 17, 1.25],
+        },
+        paint: { "icon-color": fgC, "icon-halo-color": bgC, "icon-halo-width": 1.2, "icon-halo-blur": 0.3 },
       });
     }
     if (!map.getLayer("segment")) {
@@ -447,19 +482,32 @@ export async function createMapController(el: HTMLElement, opts: MapOptions = {}
     return el;
   }
 
+  function updateTrackArrows(): void {
+    trackArrowsData = trackLatLngs.length >= 2
+      ? trackArrowGeoJson(trackLatLngs, { anchors: trackAnchors })
+      : emptyFC();
+    (map.getSource("track-arrows") as MapLibreGL.GeoJSONSource | undefined)?.setData(trackArrowsData);
+  }
+
   return {
     setTrack(latlngs, discipline, trackOpts) {
+      trackLatLngs = latlngs ?? [];
       trackData = (latlngs && latlngs.length >= 2)
         ? { type: "FeatureCollection", features: [{ type: "Feature", properties: { discipline }, geometry: { type: "LineString", coordinates: latlngs.map(toLngLat) } }] }
         : emptyFC();
       const src = map.getSource("track") as MapLibreGL.GeoJSONSource | undefined;
       if (src) src.setData(trackData);
+      updateTrackArrows();
       if (trackOpts?.fit !== false && latlngs && latlngs.length >= 2) {
         const coords = latlngs.map(toLngLat);
         const b = new ml.LngLatBounds(coords[0], coords[0]);
         for (const c of coords) b.extend(c);
         map.fitBounds(b, { padding: 30 });
       }
+    },
+    setTrackAnchors(anchors) {
+      trackAnchors = anchors;
+      updateTrackArrows();
     },
     fitTrack() {
       const f = trackData.features[0];

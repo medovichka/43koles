@@ -5,6 +5,7 @@
 #   ./scripts/up.sh                    # полный цикл (идемпотентно: готовое не пересобирается)
 #   ./scripts/up.sh --rebuild-map      # принудительно пересобрать тайлы (MBTiles)
 #   ./scripts/up.sh --rebuild-valhalla # принудительно удалить граф Valhalla (соберётся заново)
+#   ./scripts/up.sh --map-only         # только карта (PBF, тайлы, граф Valhalla), без БД/SPA/остального стека
 #   ./scripts/up.sh --with-admin       # + создать администратора (e-mail/пароль спросит)
 #   ./scripts/up.sh --fast             # без пересборки backend-образа и SPA (только перезапуск)
 #   ./scripts/up.sh --verify-map       # только проверка вырезки военных объектов (PBF, тайлы, граф)
@@ -15,7 +16,7 @@
 # Данные, которые использует стек (всё в ./data, в git не входит):
 #   data/tiles/kirov.mbtiles          векторные тайлы (tileserver-gl)
 #   data/tiles/styles/*.json, config.json, fonts/   стили, конфиг, глифы
-#   data/valhalla/kirov.osm.pbf       PBF для Valhalla (область 46.0,55.8,54.2,61.3)
+#   data/valhalla/kirov.osm.pbf       PBF для Valhalla (bbox 44.0,54.5,56.0,61.7, ~×2 по площади)
 #   data/valhalla/valhalla_tiles.tar, valhalla.json, admin_data/, timezone_data/   граф
 #   data/valhalla/elevation_data/     SRTM .hgt (1°×1° тайлы высот)
 #   data/osm/kirov-raw.osm.pbf        исходный вырез ДО вырезки военных объектов (эталон для проверки)
@@ -31,22 +32,23 @@ set -euo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$ROOT"
 
-REBUILD_MAP=0; REBUILD_VALHALLA=0; WITH_ADMIN=0; FAST=0; VERIFY_MAP=0
+REBUILD_MAP=0; REBUILD_VALHALLA=0; WITH_ADMIN=0; FAST=0; VERIFY_MAP=0; MAP_ONLY=0
 for a in "$@"; do
   case "$a" in
     --rebuild-map) REBUILD_MAP=1 ;;
     --rebuild-valhalla) REBUILD_VALHALLA=1 ;;
+    --map-only) MAP_ONLY=1 ;;
     --with-admin) WITH_ADMIN=1 ;;
     --fast) FAST=1 ;;
     --verify-map) VERIFY_MAP=1 ;;
-    -h|--help) sed -n '2,13p' "$0"; exit 0 ;;
+    -h|--help) sed -n '2,14p' "$0"; exit 0 ;;
     *) echo "Неизвестный флаг: $a (см. --help)" >&2; exit 2 ;;
   esac
 done
 
-# Кировская область (west,south,east,north). Должен совпадать с KIROV_BOUNDS
-# (frontend/src/features/map/MapController.ts) и K43_ROUTING_BOUNDS (backend/.env).
-BBOX="46.0,55.8,54.2,61.3"
+# Увеличенное покрытие (west,south,east,north), примерно ×2 по площади к старой области.
+# Должен совпадать с KIROV_BOUNDS (frontend/src/features/map/MapController.ts) и входить в K43_ROUTING_BOUNDS.
+BBOX="${K43_MAP_BBOX:-44.0,54.5,56.0,61.7}"
 SRC_URL="https://download.geofabrik.de/russia/volga-fed-district-latest.osm.pbf"
 FONTS_URL="https://github.com/openmaptiles/fonts/releases/download/v2.0/noto-sans.zip"
 VALHALLA_IMAGE="ghcr.io/gis-ops/docker-valhalla/valhalla:latest"
@@ -423,6 +425,15 @@ if [[ $VALHALLA_OK -eq 1 ]]; then
   fi
 else
   warn "valhalla не ответила за $((VALHALLA_WAIT * 3)) с — docker compose logs --tail=80 valhalla"
+fi
+
+if [[ $MAP_ONLY -eq 1 ]]; then
+  step "Перезапуск tiles с новой картой"
+  docker compose up -d --force-recreate tiles >/dev/null 2>&1 || docker compose up -d --force-recreate tiles
+  echo "    tiles: пересоздан с новым kirov.mbtiles"
+  echo "    покрытие: $BBOX"
+  docker compose ps tiles valhalla
+  exit 0
 fi
 
 # ── 4. База и кэш ───────────────────────────────────────────────────────────

@@ -66,6 +66,7 @@ export const MapView: Component<MapViewProps> = (props) => {
       ? props.waypoints.map((w, i) => ({ id: `wp-${i}`, lat: w.lat, lon: w.lon }))
       : props.startPoint ? [{ id: "start", lat: props.startPoint[0], lon: props.startPoint[1] }] : [];
     ctrl()?.setEditorWaypoints(wps);
+    ctrl()?.setTrackAnchors(wps.map(({ lat, lon }) => ({ lat, lon })));
   });
   createEffect(() => { ctrl()?.setCursor(props.cursor ?? null); });
   createEffect(() => { ctrl()?.setSegment(props.segment ?? null); });

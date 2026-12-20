@@ -42,7 +42,7 @@
 - **Frontend**: SolidJS + TypeScript + Vite, Tailwind (CSS-переменные вместо `dark:`), @solidjs/router,
   TanStack Query (solid-query), Kobalte (a11y-примитивы), MapLibre GL (карта), uPlot (профиль высот), Valibot.
 - **Гео/карты**: Valhalla (маршрутизация по OSM + map matching), tileserver-gl + MBTiles (self-hosted тайлы
-  Киров + ~7 км), Open-Meteo (погода и fallback высот).
+  покрытие ~×2 Кировской области, `K43_MAP_BBOX`), Open-Meteo (погода и fallback высот).
 - **Edge**: Caddy проекта (SPA + reverse proxy) → общий Traefik из `~/repos/multi_traefik` (TLS/LE).
 
 Важно: фронтенд — **SolidJS, не React**. Нет `useState`, нет `key`, нет `useEffect` с deps; реактивность
@@ -83,7 +83,7 @@ Traefik (TLS, labels в docker-compose.yml) → Caddy (Caddyfile: SPA, /api, /fi
 43koles/
 ├─ backend/                  FastAPI-приложение, миграции, тесты, CLI  → MAP_BACKEND.md
 ├─ frontend/                 SPA SolidJS, тесты, скрипты сборки      → MAP_FRONTEND.md
-├─ scripts/                  13 скриптов запуска/сборки данных (12 sh + 1 sql) → MAP_INFRA.md
+├─ scripts/                  14 скриптов запуска/сборки данных (13 sh + 1 sql) → MAP_INFRA.md
 ├─ data/                     сгенерированные данные: valhalla/, tiles/, osm-full/ (почти всё в .gitignore)
 ├─ docker-compose.yml        стек: db, cache, valhalla, tiles, migrate, api, worker, scheduler, proxy
 ├─ docker-compose.override.yml  init-сервисы подготовки карты (не блокируют стек)

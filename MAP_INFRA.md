@@ -59,7 +59,8 @@ init-сервисы `init-tiles`/`init-valhalla` и зависимость `valh
 
 | Скрипт | Назначение | Когда запускать |
 |---|---|---|
-| `up.sh` | **Единственная команда на сервере**: готовит данные (PBF → обрезка/osmium → шрифты → стили/конфиг → MBTiles tilemaker → граф Valhalla), собирает SPA, поднимает БД/кэш/миграции/api/worker/scheduler/valhalla/tiles/proxy и проверяет стек. Флаги: `--rebuild-map`, `--rebuild-valhalla`, `--with-admin`, `--fast`. Шаги идемпотентны. `DATA_SRC=/путь/к/data` — долить данные rsync'ом с другой машины. | первый запуск, обычный перезапуск, после `git pull` |
+| `deploy-big-map.sh` | Только карта: `up.sh --map-only --rebuild-map --rebuild-valhalla` + сборка SPA; bbox по умолчанию `44.0,54.5,56.0,61.7` (~×2 по площади), переопределяется `K43_MAP_BBOX`. | обновление покрытия карты |
+| `up.sh` | **Единственная команда на сервере**: готовит данные (PBF → обрезка/osmium → шрифты → стили/конфиг → MBTiles tilemaker → граф Valhalla), собирает SPA, поднимает БД/кэш/миграции/api/worker/scheduler/valhalla/tiles/proxy и проверяет стек. Флаги: `--rebuild-map`, `--rebuild-valhalla`, `--map-only`, `--with-admin`, `--fast`. BBOX — `K43_MAP_BBOX` (по умолчанию `44.0,54.5,56.0,61.7`). Шаги идемпотентны. `DATA_SRC=/путь/к/data` — долить данные rsync'ом с другой машины. | первый запуск, обычный перезапуск, после `git pull` |
 | `dev-env.sh` | `source`: env для запуска без Docker (localhost вместо db/cache, файлы и БД в `$HOME`). | локальная разработка бэкенда |
 | `local-pg-init.sh` + `.sql` | Кластер PostgreSQL+PostGIS в домашнем каталоге (без Docker). | локальная БД без Docker |
 
